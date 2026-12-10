@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* VidyaQuest design tokens — warm, tactile, anti-clutter (spec §11.1).
+   NOT dark-neon gaming spam: flashing neon hurts ADHD/dyslexic learners. */
+:root {
+  --vq-parchment: #faf7f0;
+  --vq-slate: #1e293b;
+  --vq-indigo: #4f46e5;
+  --vq-emerald: #059669;
+  --vq-amber: #d97706;
+  --vq-coral: #e11d48;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--vq-parchment);
+  color: var(--vq-slate);
+  font-family:
+    "Inter",
+    "Plus Jakarta Sans",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+
+/* Dyslexia-friendly overrides (toggled via [data-dyslexia-font]) */
+[data-dyslexia-font="on"] body,
+[data-dyslexia-font="on"] {
+  font-family: "OpenDyslexic", "Lexend", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  line-height: 1.85;
+}
+
+/* WCAG AAA high-contrast theme */
+[data-high-contrast="on"] {
+  --vq-parchment: #000000;
+  --vq-slate: #ffffff;
+  --vq-indigo: #a5b4fc;
+  --vq-emerald: #6ee7b7;
+  --vq-amber: #fcd34d;
+  --vq-coral: #fda4af;
+}
+[data-high-contrast="on"] body {
+  background: #000;
+  color: #fff;
+}
+[data-high-contrast="on"] a {
+  color: #a5b4fc;
+}
+
+/* Calm / Focus Mode: kill motion, narrow reading column */
+[data-calm-mode="on"] *,
+[data-calm-mode="on"] *::before,
+[data-calm-mode="on"] *::after {
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+}
+[data-calm-mode="on"] .vq-reading-column {
+  max-width: 60ch;
+  margin-inline: auto;
+}
+
+/* Reduced motion respect (OS-level) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001s !important;
+    transition-duration: 0.001s !important;
+  }
+}
+
+/* Bionic Reading anchors */
+[data-bionic="on"] .vq-bionic {
+  font-weight: 650;
+}
+
+/* Focus indicators — always visible for keyboard users */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--vq-indigo);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
