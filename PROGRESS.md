@@ -1,6 +1,6 @@
 # VidyaQuest — Progress Tracker
 
-> Overall status: **Phase 1 complete (scaffold + unit-tested math engines)** — Phase 2 next.
+> Overall status: **Phase 1 ✅ + Phase 2 ✅ (Graph-CRAG ingestion & retrieval)** — Phase 3 next.
 > Aligned to the master agent specification (GHCI 2027 · PS2 Accessible Learning), Section 14.
 
 ## Phase 1 — Scaffold, Infra & Unit-Tested Math Engines ✅
@@ -27,24 +27,24 @@
 
 ---
 
-## Phase 2 — Multimodal Graph-CRAG Ingestion & Retrieval (TIER 1)
+## Phase 2 — Multimodal Graph-CRAG Ingestion & Retrieval (TIER 1) ✅
 
-**Status:** ⬜ Not started
+**Status:** ✅ Complete (2026-12-15) — `pytest` 178/178 green (78 new Phase 2 tests)
 
 | # | Milestone | Status |
 |---|-----------|--------|
-| 1 | `ingestion.py` — Docling + PyMuPDF fallback, layout-aware parsing | ⬜ Not started |
-| 2 | Parent-child hierarchical chunking + contextual headers | ⬜ Not started |
-| 3 | `embeddings.py` — bge-m3 dense (1024-d) + sparse → Qdrant | ⬜ Not started |
-| 4 | `graph_builder.py` — NetworkX prerequisite DAG (cycle-safe) | ⬜ Not started |
-| 5 | `diagram_extractor.py` — VLM spatial graph extraction | ⬜ Not started |
-| 6 | `query_processor.py` — ASR cleanup + dual query + HyDE | ⬜ Not started |
-| 7 | Parallel retriever (Dense+Sparse+Graph) + reranker (bge-reranker-v2-m3) | ⬜ Not started |
-| 8 | `crag.py` — relevance gate + Tavily academic allowlist | ⬜ Not started |
-| 9 | `verifier.py` — entailment + SymPy + cross-lingual parity | ⬜ Not started |
-| 10 | `seed_textbooks.py` — NCERT Ch. 12 Electricity end-to-end ingest | ⬜ Not started |
+| 1 | `ingestion.py` — Docling primary + PyMuPDF line-level fallback, heading hierarchy, page + normalized bbox | ✅ Done |
+| 2 | Parent-child hierarchical chunking (1000–1400 tok parents, 220–280 tok children, 40-tok overlap, atomic equations) + contextual headers (LLM + deterministic fallback) | ✅ Done |
+| 3 | `embeddings.py` — bge-m3 dense (1024-d) + sparse providers (local/TEI/testing) → `vector_store.py` Qdrant + in-memory | ✅ Done |
+| 4 | `graph_builder.py` — NetworkX prerequisite DAG, cycle-breaking, topological tiers, auto BOSS node | ✅ Done |
+| 5 | `diagram_extractor.py` — figure crop >3% page, VLM spatial-graph contract, no-fabrication degrade | ✅ Done |
+| 6 | `query_processor.py` — ASR cleanup, Tanglish detection, dual query, symbols, HyDE, concept scope boost | ✅ Done |
+| 7 | `HybridRetriever` parallel Dense+Sparse+Graph → RRF → `reranker.py` (bge-reranker/cohere/lexical fallback) with parent hydration + telemetry | ✅ Done |
+| 8 | `crag.py` — CORRECT/AMBIGUOUS/INCORRECT thresholds + Tavily 15-domain academic allowlist + `INSUFFICIENT_VERIFIED_SOURCES` | ✅ Done |
+| 9 | `verifier.py` — Gate E1 citation/entailment (≥0.85) + Gate E3 numeric/unit/equation/negation/antonym parity | ✅ Done |
+| 10 | `seed_textbooks.py` — parse→chunk→header→index→DAG CLI (dry-run verified: 12 elements, 5 parents, 8 children, 5 sections) | ✅ Done |
 
-**Acceptance:** Tamil/Tanglish query retrieves exact English NCERT page with `page_number` + `bbox` + top-5 rerank score; out-of-corpus query triggers Tavily whitelisted fallback.
+**Acceptance:** ✅ Tanglish query `"parallel resistance enna aagum 6 ohm 6 ohm"` retrieves the English parallel-resistance page with `page_number=2` + normalized `bbox` + top-5 reranked scores; ✅ out-of-corpus query → `INSUFFICIENT_VERIFIED_SOURCES` (no key) / Tavily allowlist-filtered `VERIFIED_WEB` chunks (mocked).
 
 ---
 
@@ -115,3 +115,4 @@
 |------|--------|
 | 2026-12-10 | Progress tracker created (generic milestones). |
 | 2026-12-10 | **Phase 1 complete** — scaffold + 4 math engines + RRF + health; pytest 100/100 green; tracker realigned to spec §14 (6 phases). |
+| 2026-12-15 | **Phase 2 complete** — Graph-CRAG 5-stage pipeline (ingest → query → hybrid retrieve+rerank → CRAG → verify), seed CLI, diagram/VLM contract; pytest 178/178 green. |

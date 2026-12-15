@@ -51,9 +51,14 @@ make migrate
 
 # 4. Backend unit tests (no infra needed)
 python3 -m venv .venv && .venv/bin/pip install -e "apps/api[dev]"
-cd apps/api && ../.venv/bin/python -m pytest -q    # -> 100 passed
+cd apps/api && ../.venv/bin/python -m pytest -q    # -> 178 passed
 
-# 5. Frontend
+# 5. Seed a textbook PDF (dry-run first, then full ingest with infra up)
+cd apps/api && ../.venv/bin/python -m app.scripts.seed_textbooks \
+  --pdf ../../data/seed_pdfs/<your>.pdf --title "NCERT Class 10 Science" \
+  --chapter "Ch. 12 Electricity" --dry-run
+
+# 6. Frontend
 cd apps/web && npm install && npm run dev
 ```
 
@@ -64,8 +69,8 @@ Local web: <http://localhost:3000> (proxies `/api/*` to the backend).
 
 See **[PROGRESS.md](./PROGRESS.md)** for the full spec-aligned tracker.
 
-- ✅ **Phase 1** — Scaffold, infra & unit-tested math engines (LA-BKT, FSRS Shield HP, SymPy sandbox, 5-rule policy, RRF) · `pytest` **100/100** · `/health` checks Postgres+Qdrant+Redis
-- ⬜ Phase 2 — Multimodal Graph-CRAG ingestion & retrieval
+- ✅ **Phase 1** — Scaffold, infra & unit-tested math engines (LA-BKT, FSRS Shield HP, SymPy sandbox, 5-rule policy, RRF) · `/health` checks Postgres+Qdrant+Redis
+- ✅ **Phase 2** — Multimodal Graph-CRAG ingestion & retrieval: line-level PDF parse → parent/child chunks + contextual headers → bge-m3 dual indexing → NetworkX DAG → parallel Dense/Sparse/Graph + RRF + rerank → CRAG gate with Tavily allowlist → grounding + cross-lingual parity gates · `pytest` **178/178**
 - ⬜ Phase 3 — LangGraph quest synthesis, Feynman boss fight & Indic voice
 - ⬜ Phase 4 — Frontend core RPG, quest player & accessibility
 - ⬜ Phase 5 — Stage-stealing multipliers (PDF citations, sonifier, offline PWA, metrics)
