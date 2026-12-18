@@ -147,6 +147,18 @@ async def stream_quest(
             yield _sse("error", {"status": status,
                                  "detail": final_state.get("error_detail", "")})
         else:
+            # citation sources for the client's `[NCERT p.N ✓]` pills
+            sources = [
+                {
+                    "chunk_id": c.get("point_id"),
+                    "page_number": c.get("page_number"),
+                    "bbox": c.get("bbox"),
+                    "section_path": c.get("section_path"),
+                    "score": c.get("score"),
+                    "text": (c.get("text") or "")[:200],
+                }
+                for c in (final_state.get("retrieved_children") or [])
+            ]
             yield _sse(
                 "quest_ready",
                 {
@@ -160,6 +172,7 @@ async def stream_quest(
                         if k != "script"
                     },
                     "parity": final_state.get("parity_result"),
+                    "sources": sources,
                     "generation_latency_ms": final_state.get(
                         "generation_latency_ms", 0
                     ),

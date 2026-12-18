@@ -56,6 +56,11 @@ export const useAccessibility = create<AccessibilityState>()(
       set: (patch) => set(patch),
       applyPreset: (preset) => set(PRESETS[preset]),
     }),
-    { name: "vidyaquest-accessibility" },
+    {
+      name: "vidyaquest-accessibility",
+      // Rehydrate after mount (see AccessibilityEffects) so server HTML and
+      // the first client render match — zero hydration console errors.
+      skipHydration: true,
+    },
   ),
 );

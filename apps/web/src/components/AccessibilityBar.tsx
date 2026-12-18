@@ -1,13 +1,23 @@
 /**
  * Persistent Accessibility Toolbar (spec §11.3) — quick toggles + Alt+A.
- * Phase 1: core toggles wired to the persisted store; Code-Mix slider and
- * preset menu land fully in Phase 4.
+ * Dyslexia font · High-Contrast AAA · Calm Mode · Bionic · Auto-Read ·
+ * Font scale 100–150% · Code-mix slider · profile presets.
  */
 "use client";
 
 import { useEffect } from "react";
-import { Eye, Volume2, Contrast, Type, Focus } from "lucide-react";
-import { useAccessibility } from "@/store/accessibility";
+import { Eye, Volume2, Contrast, Type, Focus, AArrowUp } from "lucide-react";
+import { useAccessibility, type PresetName } from "@/store/accessibility";
+
+const PRESETS: PresetName[] = [
+  "Default",
+  "Vernacular Bridge",
+  "ADHD Focus",
+  "Dyslexia Friendly",
+  "Voice-First",
+];
+
+const FONT_SCALES = [100, 115, 130, 150] as const;
 
 function Toggle({
   label,
@@ -102,6 +112,55 @@ export function AccessibilityBar() {
         <Volume2 size={16} aria-hidden />
       </Toggle>
 
+      <label
+        htmlFor="a11y-font-scale"
+        className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700"
+      >
+        <AArrowUp size={15} aria-hidden />
+        <span className="sr-only">Font scale</span>
+        <select
+          id="a11y-font-scale"
+          value={prefs.fontScale}
+          onChange={(e) =>
+            prefs.set({ fontScale: Number(e.target.value) as 100 | 115 | 130 | 150 })
+          }
+          className="bg-transparent text-sm font-medium outline-none"
+        >
+          {FONT_SCALES.map((s) => (
+            <option key={s} value={s}>
+              {s}%
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label
+        htmlFor="a11y-preset"
+        className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700"
+      >
+        <span className="sr-only">Accessibility preset</span>
+        <select
+          id="a11y-preset"
+          defaultValue=""
+          onChange={(e) => {
+            if (e.target.value) {
+              prefs.applyPreset(e.target.value as PresetName);
+              e.target.value = "";
+            }
+          }}
+          className="bg-transparent text-sm font-medium outline-none"
+        >
+          <option value="" disabled>
+            Preset…
+          </option>
+          {PRESETS.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label className="ml-auto flex items-center gap-2 text-sm text-slate-600">
         <span>Tamil</span>
         <input
@@ -116,7 +175,7 @@ export function AccessibilityBar() {
           }
           className="w-28 accent-indigo-600"
         />
-        <span>{prefs.codeMixNativePct}%</span>
+        <span aria-live="polite">{prefs.codeMixNativePct}%</span>
       </label>
     </div>
   );

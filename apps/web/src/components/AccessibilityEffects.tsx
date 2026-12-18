@@ -17,6 +17,7 @@ export function AccessibilityEffects() {
   } = useAccessibility();
 
   useEffect(() => {
+    void useAccessibility.persist.rehydrate();
     const root = document.documentElement;
     root.dataset.dyslexiaFont = dyslexiaFont ? "on" : "off";
     root.dataset.highContrast = highContrast ? "on" : "off";

@@ -38,21 +38,38 @@ body {
   line-height: 1.85;
 }
 
-/* WCAG AAA high-contrast theme */
+/* WCAG AAA high-contrast theme (≥7:1) — strict light palette so every
+   Tailwind surface (white cards, tinted chips) stays legible. */
 [data-high-contrast="on"] {
-  --vq-parchment: #000000;
-  --vq-slate: #ffffff;
-  --vq-indigo: #a5b4fc;
-  --vq-emerald: #6ee7b7;
-  --vq-amber: #fcd34d;
-  --vq-coral: #fda4af;
+  --vq-parchment: #ffffff;
+  --vq-slate: #000000;
+  --vq-indigo: #312e81;
+  --vq-emerald: #064e3b;
+  --vq-amber: #78350f;
+  --vq-coral: #881337;
 }
 [data-high-contrast="on"] body {
-  background: #000;
-  color: #fff;
+  background: #ffffff;
+  color: #000000;
 }
 [data-high-contrast="on"] a {
-  color: #a5b4fc;
+  color: #1e3a8a;
+  text-decoration: underline;
+}
+/* Secondary text must clear 7:1 on white surfaces. */
+[data-high-contrast="on"]
+  :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700) {
+  color: #111827 !important;
+}
+[data-high-contrast="on"] :is(h1, h2, h3, strong, b, dt) {
+  color: #000000;
+}
+[data-high-contrast="on"] .border-slate-200,
+[data-high-contrast="on"] .border-slate-300 {
+  border-color: #000000 !important;
+}
+[data-high-contrast="on"] :is(button, a, select, textarea, input):focus-visible {
+  outline-color: #000000;
 }
 
 /* Calm / Focus Mode: kill motion, narrow reading column */
@@ -88,4 +105,70 @@ body {
   outline: 3px solid var(--vq-indigo);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+
+/* ---- Skill tree motion (spec §11.1) — disabled by Calm Mode via the
+   global animation-duration kill switch above ---- */
+.vq-node-pulse {
+  animation: vq-pulse 2.6s ease-in-out infinite;
+}
+@keyframes vq-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(79, 70, 229, 0);
+  }
+}
+
+/* Live Side-Quest insertion glow (Framer-style spring via CSS) */
+.vq-node-spawn {
+  animation: vq-spawn 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+}
+@keyframes vq-spawn {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+    filter: brightness(2.1) drop-shadow(0 0 12px #f59e0b);
+  }
+  55% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+}
+
+.vq-toast {
+  animation: vq-toast-in 0.45s ease-out;
+}
+@keyframes vq-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Campaign workspace uses the full width (React Flow needs room) */
+main:has(.vq-fullwidth) {
+  max-width: 84rem;
+}
+
+/* React Flow keyboard focus must stay visible (spec §11 a11y) */
+.react-flow__node:focus-visible,
+.react-flow__node:focus {
+  outline: 3px solid var(--vq-indigo);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+.react-flow__controls button {
+  border-bottom-color: #cbd5e1;
 }

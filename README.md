@@ -72,7 +72,8 @@ See **[PROGRESS.md](./PROGRESS.md)** for the full spec-aligned tracker.
 - ✅ **Phase 1** — Scaffold, infra & unit-tested math engines (LA-BKT, FSRS Shield HP, SymPy sandbox, 5-rule policy, RRF) · `/health` checks Postgres+Qdrant+Redis
 - ✅ **Phase 2** — Multimodal Graph-CRAG ingestion & retrieval: line-level PDF parse → parent/child chunks + contextual headers → bge-m3 dual indexing → NetworkX DAG → parallel Dense/Sparse/Graph + RRF + rerank → CRAG gate with Tavily allowlist → grounding + cross-lingual parity gates · `pytest` **178/178**
 - ✅ **Phase 3** — LangGraph cyclic quest synthesis (rewrite → retrieve → rerank → CRAG → synth → grounding/SymPy/parity → retry⇄ synth ≤2 → TTS → persist) with SSE trace streaming; campaign/boss/voice routers; live `SIDE_QUEST` spawn + code-mix/modality adaptation; Feynman 4-item boss grader; Sarvam → edge-tts → Web Speech voice chain · `pytest` **215/215**
-- ⬜ Phase 4 — Frontend RPG core, quest player & accessibility
+- ✅ **Phase 4** — Frontend RPG core: onboarding → React Flow skill tree (animated live Side-Quest insertion) → QuestPlayer (SSE pipeline ticker, tap-to-translate glossary telemetry, native voice + speed, citation pills, SymPy proof modal, 3-level hints) → Feynman Boss arena (push-to-talk + text) → 🧠 Adaptation Log drawer · persistent AccessibilityBar (OpenDyslexic, AAA contrast, Calm, Bionic, font scale, auto-read, code-mix) · `npm run build` green
+- ⬜ Phase 5 — Stage-stealing multipliers (PDF bbox viewer, sonifier, offline PWA, +5 Days sim, replay mode)
 - ⬜ Phase 4 — Frontend core RPG, quest player & accessibility
 - ⬜ Phase 5 — Stage-stealing multipliers (PDF citations, sonifier, offline PWA, metrics)
 - ⬜ Phase 6 — Evaluation harness & proof artifacts

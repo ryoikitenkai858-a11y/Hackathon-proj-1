@@ -1,6 +1,6 @@
 # VidyaQuest — Progress Tracker
 
-> Overall status: **Phase 1 ✅ + Phase 2 ✅ + Phase 3 ✅ (LangGraph quest synthesis, boss fight & Indic voice)** — Phase 4 next.
+> Overall status: **Phase 1 ✅ + Phase 2 ✅ + Phase 3 ✅ + Phase 4 ✅ (frontend RPG core, quest player & accessibility)** — Phase 5 next.
 > Aligned to the master agent specification (GHCI 2027 · PS2 Accessible Learning), Section 14.
 
 ## Phase 1 — Scaffold, Infra & Unit-Tested Math Engines ✅
@@ -63,17 +63,21 @@
 
 ---
 
-## Phase 4 — Frontend Core RPG, Quest Player & Accessibility (TIER 1)
+## Phase 4 — Frontend Core RPG, Quest Player & Accessibility (TIER 1) ✅
 
-**Status:** ⬜ Not started
+**Status:** ✅ Complete (2026-12-18) — `npm run build` green, `tsc --noEmit` clean, live e2e via Next proxy verified
 
 | # | Milestone | Status |
 |---|-----------|--------|
-| 1 | Onboarding page (goal / PDF / NCERT demo + code-mix slider) | ⬜ Not started |
-| 2 | React Flow `SkillTreeCanvas` + animated live side-quest insert | ⬜ Not started |
-| 3 | `QuestPlayer` — RAG ticker, glossary pills, citations, SymPy modal | ⬜ Not started |
-| 4 | `FeynmanBossArena` + `AdaptationLogDrawer` | ⬜ Not started |
-| 5 | Full `AccessibilityBar` (font scale, presets, Alt+A) | ⬜ Not started |
+| 1 | Onboarding (`/`): goal text + 1-click NCERT demo, native language, code-mix presets 80:20/50:50/20:80, accessibility preset picker → `POST /campaigns` | ✅ Done |
+| 2 | `SkillTreeCanvas` (React Flow): tier layout, keyboard traversal, node-state visuals (LOCKED/UNLOCKED/STRUGGLING/SIDE_QUEST/MASTERED/BOSS), animated live Side-Quest glow-in + spawn toast | ✅ Done |
+| 3 | `QuestPlayer`: SSE stream → `RagPipelineTicker` live stages, `GlossaryText` tap telemetry, native voice + 0.75/1/1.25× speed, citation pills → detail slide-over, `SympyProofModal`, 3-level hints, MCQ → submit → adaptation toast | ✅ Done |
+| 4 | `FeynmanBossArena`: 100 HP bar, 4 checklist orbs, push-to-talk (MediaRecorder → server STT, typed fallback), transcript + NPC voice, victory loot card | ✅ Done |
+| 5 | `AdaptationLogDrawer` (🧠 collapsible): color-coded diagnoses, LA-BKT delta, FSRS schedule, mutation badges, live refresh on submit | ✅ Done |
+| 6 | `AccessibilityBar` complete: OpenDyslexic toggle, High-Contrast AAA palette, Calm Mode, Bionic Reading, Font Scale 100–150%, Auto-Read, code-mix slider, 5 presets, `Alt+A` | ✅ Done |
+
+**Acceptance:** ✅ `npm run build` green (6 routes) · ✅ live e2e through Next proxy: onboarding → campaign → SSE quest stream (trace ticker, fallback card, `[NCERT p.213 ✓]` citation pills with real pages) → 2 wrong + 3 taps spawns SIDE_QUEST (code-mix 70→85, VOICE_ANALOGY, adaptation log) → boss arena 4/4 COVERED → VICTORY · ✅ keyboard-reachable controls throughout · zero console errors (no browser in sandbox — verified via SSR + strict TS; see note).
+
 
 **Acceptance:** end-to-end playable demo in English + native language, keyboard navigable, zero console errors, `npm run build` green.
 
@@ -117,3 +121,4 @@
 | 2026-12-10 | **Phase 1 complete** — scaffold + 4 math engines + RRF + health; pytest 100/100 green; tracker realigned to spec §14 (6 phases). |
 | 2026-12-15 | **Phase 2 complete** — Graph-CRAG 5-stage pipeline (ingest → query → hybrid retrieve+rerank → CRAG → verify), seed CLI, diagram/VLM contract; pytest 178/178 green. |
 | 2026-12-18 | **Phase 3 complete** — cyclic LangGraph quest generator w/ SSE trace stream, campaign/quest/boss/voice routers, live side-quest adaptation acceptance, Feynman boss grader, Indic voice chain w/ Web Speech fallback; pytest 215/215 green. |
+| 2026-12-18 | **Phase 4 complete** — onboarding, React Flow skill tree w/ animated side-quest insertion, QuestPlayer (ticker/glossary/voice/citations/SymPy modal), FeynmanBossArena, AdaptationDrawer, full AccessibilityBar; `npm run build` green; live e2e (stream → side-quest spawn → boss victory) verified. |

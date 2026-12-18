@@ -34,7 +34,27 @@ async def boss_start(
     user = await resolve_user(repo, x_user_email)
 
     texts = await repo.get_chunk_texts(node.source_refs)
-    context_texts = list(texts.values()) or [node.description_simple or node.title_en]
+    context_texts = list(texts.values())
+    if not context_texts:
+        # Checklist context falls back to corpus retrieval (verified chunks)
+        # so the extractive grader grades against real concept sentences.
+        try:
+            from app.deps import get_embedder, get_vector_store
+
+            embedder = get_embedder()
+            store = get_vector_store()
+            query_emb = await embedder.embed_query(node.title_en)
+            hits = await store.search_dense(query_emb.dense, top_k=4)
+            context_texts = [
+                str(h.payload.get("text", ""))
+                for h in hits
+                if h.payload.get("text")
+            ]
+        except Exception as exc:
+            logger.warning("boss corpus retrieval failed: %s", exc)
+    context_texts = context_texts or [
+        node.description_simple or node.title_en
+    ]
 
     session = await start_boss(
         repo,

@@ -63,12 +63,22 @@ _store_cache = None
 
 
 def get_vector_store():
-    """Vector store singleton (Qdrant live). Tests override this dependency."""
+    """Vector store singleton — Qdrant live; `VECTOR_STORE=memory` selects the
+    in-memory twin explicitly for local dev (mirrors REPOSITORY, never a
+    silent fallback). Tests override this dependency."""
     global _store_cache
     if _store_cache is None:
-        from app.rag.vector_store import QdrantVectorStore
+        import os
 
-        _store_cache = QdrantVectorStore()
+        if os.environ.get("VECTOR_STORE", "qdrant").lower() == "memory":
+            from app.rag.vector_store import InMemoryVectorStore
+
+            logger.warning("VECTOR_STORE=memory — in-memory store (local dev)")
+            _store_cache = InMemoryVectorStore()
+        else:
+            from app.rag.vector_store import QdrantVectorStore
+
+            _store_cache = QdrantVectorStore()
     return _store_cache
 
 
