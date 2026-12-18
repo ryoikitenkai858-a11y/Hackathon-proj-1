@@ -21,6 +21,9 @@ dependencies = [
     "networkx>=3.2",
     "qdrant-client>=1.12",
     "tavily-python>=0.5",
+    "langgraph>=0.2.60",
+    "arq>=0.26",
+    "python-multipart>=0.0.20",
 ]
 
 [project.optional-dependencies]

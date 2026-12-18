@@ -1,6 +1,6 @@
 # VidyaQuest — Progress Tracker
 
-> Overall status: **Phase 1 ✅ + Phase 2 ✅ (Graph-CRAG ingestion & retrieval)** — Phase 3 next.
+> Overall status: **Phase 1 ✅ + Phase 2 ✅ + Phase 3 ✅ (LangGraph quest synthesis, boss fight & Indic voice)** — Phase 4 next.
 > Aligned to the master agent specification (GHCI 2027 · PS2 Accessible Learning), Section 14.
 
 ## Phase 1 — Scaffold, Infra & Unit-Tested Math Engines ✅
@@ -48,18 +48,18 @@
 
 ---
 
-## Phase 3 — LangGraph Quest Synthesis, Boss Fight & Voice (TIER 1)
+## Phase 3 — LangGraph Quest Synthesis, Boss Fight & Voice (TIER 1) ✅
 
-**Status:** ⬜ Not started
+**Status:** ✅ Complete (2026-12-18) — `pytest` 215/215 green (37 new Phase 3 tests)
 
 | # | Milestone | Status |
 |---|-----------|--------|
-| 1 | `quest_graph.py` cyclic StateGraph + SSE trace streaming | ⬜ Not started |
-| 2 | `POST /campaigns`, quest stream, submit → live side-quest spawn | ⬜ Not started |
-| 3 | `boss_fight.py` — 4-item Feynman checklist rubric grader | ⬜ Not started |
-| 4 | `indic_voice.py` — Sarvam STT/TTS + Web Speech fallback | ⬜ Not started |
+| 1 | `quest_graph.py` cyclic StateGraph (rewrite → retrieve → rerank → CRAG → web/merge → synth → grounding → SymPy → parity → retry⇄ synth ≤2 → tts → persist / fallback) + SSE `trace`/`quest_ready` streaming | ✅ Done |
+| 2 | `POST /campaigns` (LLM planner w/ deterministic fallback builder), `POST /nodes/{id}/quest/stream`, `POST /quests/{id}/submit` → live `SIDE_QUEST` spawn + `REMEDIAL_INJECT` edge, code-mix/modality mutations, `adaptation_logs` | ✅ Done |
+| 3 | `boss_fight.py` — 4-item Feynman checklist rubric grader (COVERED/PARTIAL/MISSING/MISCONCEPTION → 25/12/0 dmg, 100 HP, ≤3 rounds, victory effects) | ✅ Done |
+| 4 | `indic_voice.py` — Sarvam STT/TTS → edge-tts → browser Web Speech fallback chain + SHA-256 disk audio cache; `arq_worker.py` ingest task | ✅ Done |
 
-**Acceptance:** 2 wrong answers + 3 translate taps spawn a real `SIDE_QUEST` node, shift code-mix %, switch modality to `VOICE_ANALOGY`, log to `adaptation_logs`.
+**Acceptance:** ✅ 2 wrong answers + 3 translate taps (3rd submit window) spawned a real `SIDE_QUEST` node (`spawned_by_log_id` + `REMEDIAL_INJECT` edge), shifted code-mix 70 → 85 (capped), switched modality to `VOICE_ANALOGY`, and wrote an `adaptation_logs` row with `PREREQ_GAP` + `LEXICAL_FRICTION` + `MODALITY_MISMATCH` diagnoses (`test_api_routers.py::TestSubmitAcceptance`).
 
 ---
 
@@ -116,3 +116,4 @@
 | 2026-12-10 | Progress tracker created (generic milestones). |
 | 2026-12-10 | **Phase 1 complete** — scaffold + 4 math engines + RRF + health; pytest 100/100 green; tracker realigned to spec §14 (6 phases). |
 | 2026-12-15 | **Phase 2 complete** — Graph-CRAG 5-stage pipeline (ingest → query → hybrid retrieve+rerank → CRAG → verify), seed CLI, diagram/VLM contract; pytest 178/178 green. |
+| 2026-12-18 | **Phase 3 complete** — cyclic LangGraph quest generator w/ SSE trace stream, campaign/quest/boss/voice routers, live side-quest adaptation acceptance, Feynman boss grader, Indic voice chain w/ Web Speech fallback; pytest 215/215 green. |
