@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Env & secrets — never commit real credentials
+.env
+.env.*
+!.env.example
+
+# Storage / generated artifacts
+data/storage/
+apps/api/data/storage/
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
