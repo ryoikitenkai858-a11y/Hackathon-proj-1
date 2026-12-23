@@ -1,0 +1,11 @@
+{
+  "name": "VidyaQuest",
+  "short_name": "VidyaQuest",
+  "description": "Offline-capable, multimodal, self-correcting RPG learning system powered by Verified Graph-CRAG.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf7f0",
+  "theme_color": "#4f46e5",
+  "lang": "en",
+  "categories": ["education"]
+}

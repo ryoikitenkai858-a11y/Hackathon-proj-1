@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-12-23T03:03:26.789102+00:00",
+  "gate": "app.rag.math_sandbox.verify_mcq (Gate E2, sandboxed subprocess)",
+  "total_cases": 41,
+  "clean_card_passes": 41,
+  "clean_card_failures": [],
+  "total_faulty_options": 123,
+  "caught": 123,
+  "catch_rate": 1.0,
+  "adversarial_faults": 41,
+  "adversarial_caught": 41,
+  "adversarial_catch_rate": 1.0,
+  "repaired": 123,
+  "repair_rate": 1.0,
+  "repair_method": "deterministic re-pin of correct_option_id from the gate's computed expected_answer, then re-verification (the live quest loop performs the same fix via LLM regeneration when keys are configured)",
+  "by_kind": {
+    "parallel_reciprocal": {
+      "cases": 6,
+      "faulty": 18,
+      "caught": 18,
+      "repaired": 18
+    },
+    "series_vs_parallel": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    },
+    "unit_drop": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    },
+    "sign_error": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    },
+    "order_of_ops": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    },
+    "squared_term": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    },
+    "division_vs_mult": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    },
+    "wrong_constant": {
+      "cases": 5,
+      "faulty": 15,
+      "caught": 15,
+      "repaired": 15
+    }
+  }
+}

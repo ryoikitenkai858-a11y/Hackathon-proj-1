@@ -1,0 +1,6 @@
+participant_id,group,language_mode,pre_test_score,post_test_score,delta,pre_test_date,post_test_date,minutes_used,quests_completed,notes
+S001,control,en,,,,,,,,"Baseline cohort — no VidyaQuest (optional control)"
+S002,vidyaquest,en,,,,,,,,
+S003,vidyaquest,ta,,,,,,,,
+S004,vidyaquest,tanglish,,,,,,,,
+S005,vidyaquest,tanglish,,,,,,,,

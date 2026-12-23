@@ -1,0 +1,104 @@
+{
+  "generated_at": "2026-12-23T03:06:50.901953+00:00",
+  "scoring": "faithfulness=lexical_overlap_proxy (no LLM key; cross-lingual rows depressed equally for both systems)",
+  "embedder": "testing",
+  "reranker": "local_bgem3",
+  "corpus": {
+    "passages": 12,
+    "doc_id": "eval-ncert-ch12"
+  },
+  "testset": {
+    "questions": 54,
+    "file": "evals/testset_50q.jsonl",
+    "modes": {
+      "en": 18,
+      "ta": 18,
+      "tanglish": 18
+    }
+  },
+  "crag_verdict_counts": {
+    "CORRECT": 26,
+    "AMBIGUOUS": 16,
+    "INCORRECT": 12
+  },
+  "overall": {
+    "overall": {
+      "naive": {
+        "faithfulness": 0.3576,
+        "context_recall_at_5": 0.8148,
+        "context_precision_at_5": 0.2407,
+        "p95_latency_ms": 2.77,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.2384
+      },
+      "hybrid": {
+        "faithfulness": 0.3844,
+        "context_recall_at_5": 0.8333,
+        "context_precision_at_5": 0.2407,
+        "p95_latency_ms": 3.75,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.6607
+      },
+      "crag_correct_rate": 0.4815
+    }
+  },
+  "by_mode": {
+    "en": {
+      "naive": {
+        "faithfulness": 0.5925,
+        "context_recall_at_5": 1.0,
+        "context_precision_at_5": 0.2667,
+        "p95_latency_ms": 2.77,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.4054
+      },
+      "hybrid": {
+        "faithfulness": 0.6384,
+        "context_recall_at_5": 1.0,
+        "context_precision_at_5": 0.2778,
+        "p95_latency_ms": 3.98,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.8262
+      },
+      "crag_correct_rate": 0.7222
+    },
+    "ta": {
+      "naive": {
+        "faithfulness": 0.028,
+        "context_recall_at_5": 0.5,
+        "context_precision_at_5": 0.1556,
+        "p95_latency_ms": 2.78,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.0441
+      },
+      "hybrid": {
+        "faithfulness": 0.0342,
+        "context_recall_at_5": 0.5556,
+        "context_precision_at_5": 0.1667,
+        "p95_latency_ms": 3.55,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.3128
+      },
+      "crag_correct_rate": 0.2222
+    },
+    "tanglish": {
+      "naive": {
+        "faithfulness": 0.4523,
+        "context_recall_at_5": 0.9444,
+        "context_precision_at_5": 0.3,
+        "p95_latency_ms": 2.81,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.2658
+      },
+      "hybrid": {
+        "faithfulness": 0.4805,
+        "context_recall_at_5": 0.9444,
+        "context_precision_at_5": 0.2778,
+        "p95_latency_ms": 3.6,
+        "cost_per_quest_usd": 0.0,
+        "avg_grounding_score": 0.8431
+      },
+      "crag_correct_rate": 0.5
+    }
+  }
+}
