@@ -20,7 +20,8 @@ const nextConfig: NextConfig = {
 // compiled into /sw.js and auto-registered in production builds.
 export default withSerwist({
   swSrc: "src/sw.ts",
-  swDest: "sw.js",
+  // Must live under public/ so `next start` (and Vercel) serve it at /sw.js
+  swDest: "public/sw.js",
   register: true,
   disable: process.env.NODE_ENV === "development",
 })(nextConfig);
