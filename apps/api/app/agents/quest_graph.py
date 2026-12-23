@@ -199,6 +199,7 @@ async def _rerank_and_hydrate(
                 "text": c.text,
                 "section_path": c.section_path,
                 "parent_id": c.parent_id,
+                "doc_id": (c.payload or {}).get("doc_id"),
             }
             for c in reranked.chunks
         ],

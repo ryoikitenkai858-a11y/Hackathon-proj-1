@@ -313,6 +313,67 @@ class PostgresRepository:
             record.created_at = quest.created_at
             return record
 
+    async def list_learner_states(
+        self, user_id: str, campaign_id: str | None = None
+    ) -> list[LearnerStateRecord]:
+        async with await self._session() as session:
+            stmt = select(m.LearnerNodeState).where(
+                m.LearnerNodeState.user_id == uuid.UUID(user_id)
+            )
+            if campaign_id is not None:
+                stmt = stmt.join(
+                    m.ConceptNode,
+                    m.ConceptNode.id == m.LearnerNodeState.node_id,
+                ).where(
+                    m.ConceptNode.campaign_id == uuid.UUID(campaign_id)
+                )
+            result = await session.execute(stmt)
+            return [
+                LearnerStateRecord(
+                    id=str(s.id),
+                    user_id=str(s.user_id),
+                    node_id=str(s.node_id),
+                    status=s.status,
+                    bkt_mastery=s.bkt_mastery,
+                    bkt_slip_eff=s.bkt_slip_eff,
+                    fsrs_state=s.fsrs_state,
+                    fsrs_due_at=s.fsrs_due_at,
+                    fsrs_shield_hp=s.fsrs_shield_hp,
+                    attempts_count=s.attempts_count,
+                    consecutive_correct=s.consecutive_correct,
+                    consecutive_wrong=s.consecutive_wrong,
+                    current_modality=s.current_modality,
+                    current_code_mix_pct=s.current_code_mix_pct,
+                    updated_at=s.updated_at,
+                )
+                for s in result.scalars()
+            ]
+
+    async def list_quests(self, campaign_id: str) -> list[QuestRecord]:
+        async with await self._session() as session:
+            result = await session.execute(
+                select(m.Quest)
+                .join(m.ConceptNode, m.ConceptNode.id == m.Quest.node_id)
+                .where(m.ConceptNode.campaign_id == uuid.UUID(campaign_id))
+            )
+            return [
+                QuestRecord(
+                    id=str(q.id),
+                    user_id=str(q.user_id),
+                    node_id=str(q.node_id),
+                    payload=q.payload,
+                    audio_path=q.audio_path,
+                    crag_verdict=q.crag_verdict,
+                    grounding_score=q.grounding_score,
+                    sympy_verified=q.sympy_verified,
+                    sympy_script=q.sympy_script,
+                    generation_latency_ms=q.generation_latency_ms,
+                    llm_cost_usd=q.llm_cost_usd,
+                    created_at=q.created_at,
+                )
+                for q in result.scalars()
+            ]
+
     async def get_quest(self, quest_id: str) -> QuestRecord | None:
         async with await self._session() as session:
             result = await session.execute(

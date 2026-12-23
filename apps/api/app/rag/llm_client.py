@@ -76,14 +76,26 @@ class LiteLLMClient:
     ) -> dict[str, Any]:
         if self._litellm is None:
             raise LLMUnavailableError("litellm is not installed")
+        from app.agents.llm_router import span  # local: avoids import cycles
+
         model = self._fast_model if tier == "fast" else self._heavy_model
         messages: list[dict[str, str]] = []
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
-        response = await self._litellm.acompletion(
-            model=model, messages=messages, temperature=0.0, timeout=self._timeout_s
-        )
+        # Langfuse trace (spec §12) — no-op when LANGFUSE keys are absent
+        async with span(
+            "llm.complete_json",
+            tier=tier,
+            model=model,
+            prompt_chars=len(prompt),
+        ):
+            response = await self._litellm.acompletion(
+                model=model,
+                messages=messages,
+                temperature=0.0,
+                timeout=self._timeout_s,
+            )
         content = response.choices[0].message.content or ""
         return extract_json_object(content)
 

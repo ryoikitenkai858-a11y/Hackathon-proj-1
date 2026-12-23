@@ -7,8 +7,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { RefreshCw, Wifi } from "lucide-react";
+import { RefreshCw, Timer, Wifi } from "lucide-react";
 import { getGraph, type GraphResponse, type SkillNode } from "@/lib/api";
+import { OfflineDownloadButton } from "@/components/OfflineDownloadButton";
 import {
   SkillTreeCanvas,
   SkillTreeKeyboardHint,
@@ -49,6 +50,40 @@ export default function CampaignPage() {
       window.removeEventListener("vq:adaptation", onAdapt);
     };
   }, [refresh]);
+
+  const [simToast, setSimToast] = useState<string | null>(null);
+  const [simming, setSimming] = useState(false);
+
+  async function fastForward() {
+    if (simming) return;
+    setSimming(true);
+    try {
+      const res = await fetch("/api/v1/demo/fast-forward-days", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ days: 5, campaign_id: campaignId }),
+      });
+      if (!res.ok) throw new Error(`sim ${res.status}`);
+      const data = (await res.json()) as {
+        message: string;
+        updated: Array<{ node_id: string; hp_before: number; hp_after: number }>;
+      };
+      setSimToast(
+        data.updated.length > 0
+          ? `${data.message} Shield HP: ${data.updated
+              .map((u) => `${u.hp_before}→${u.hp_after}`)
+              .join(", ")}`
+          : "No reviewed cards to decay yet — answer a quest first.",
+      );
+      window.setTimeout(() => setSimToast(null), 6000);
+      await refresh();
+    } catch {
+      setSimToast("Fast-forward failed — try again");
+      window.setTimeout(() => setSimToast(null), 4000);
+    } finally {
+      setSimming(false);
+    }
+  }
 
   function selectNode(node: SkillNode) {
     if (node.node_type === "BOSS") {
@@ -119,6 +154,17 @@ export default function CampaignPage() {
           </span>
           <button
             type="button"
+            onClick={() => void fastForward()}
+            disabled={simming}
+            aria-label="Simulate 5 days of FSRS decay"
+            className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 hover:bg-violet-100 disabled:opacity-60"
+          >
+            <Timer size={12} aria-hidden />
+            {simming ? "Simulating…" : "+5 Days Sim"}
+          </button>
+          <OfflineDownloadButton campaignId={campaignId} />
+          <button
+            type="button"
             onClick={() => void refresh()}
             aria-label="Refresh skill tree"
             className="rounded-full border border-slate-300 p-2 text-slate-600 hover:border-indigo-400"
@@ -136,6 +182,15 @@ export default function CampaignPage() {
       <SkillTreeKeyboardHint />
 
       <AdaptationLogDrawer campaignId={campaignId} />
+
+      {simToast && (
+        <div
+          role="status"
+          className="vq-toast fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full bg-violet-500 px-5 py-3 text-sm font-bold text-white shadow-xl"
+        >
+          {simToast}
+        </div>
+      )}
     </div>
   );
 }

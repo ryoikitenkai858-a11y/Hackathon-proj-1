@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AccessibilityEffects } from "@/components/AccessibilityEffects";
 import { AccessibilityBar } from "@/components/AccessibilityBar";
+import { PwaBootstrap } from "@/components/PwaBootstrap";
+import { ReplayMode } from "@/components/ReplayMode";
 
 export const metadata: Metadata = {
   title: "VidyaQuest — Learn. Level up. In your language.",
@@ -23,6 +25,8 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen antialiased">
         <AccessibilityEffects />
+        <PwaBootstrap />
+        <ReplayMode />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-white"

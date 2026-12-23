@@ -105,24 +105,31 @@ async def stream_quest(
         "status": "OK",
     }
 
+    from app.agents.llm_router import span as trace_span
+
     async def event_gen() -> AsyncIterator[bytes]:
         final_state: dict[str, Any] = {}
         try:
-            async for update in graph.astream(initial, stream_mode="updates"):
-                for node_name, node_state in update.items():
-                    if not isinstance(node_state, dict):
-                        continue
-                    final_state.update(node_state)
-                    label = STEP_LABELS.get(node_name, node_name)
-                    last_trace = (node_state.get("trace_events") or [{}])[-1]
-                    yield _sse(
-                        "trace",
-                        {
-                            "step": label,
-                            "node": node_name,
-                            "detail": last_trace.get("detail", ""),
-                        },
-                    )
+            async with trace_span(
+                "quest_graph",
+                node_id=node_id,
+                user_query=(body.user_query or "")[:120],
+            ):
+                async for update in graph.astream(initial, stream_mode="updates"):
+                    for node_name, node_state in update.items():
+                        if not isinstance(node_state, dict):
+                            continue
+                        final_state.update(node_state)
+                        label = STEP_LABELS.get(node_name, node_name)
+                        last_trace = (node_state.get("trace_events") or [{}])[-1]
+                        yield _sse(
+                            "trace",
+                            {
+                                "step": label,
+                                "node": node_name,
+                                "detail": last_trace.get("detail", ""),
+                            },
+                        )
         except Exception as exc:
             logger.exception("quest graph failed")
             yield _sse(
@@ -151,6 +158,7 @@ async def stream_quest(
             sources = [
                 {
                     "chunk_id": c.get("point_id"),
+                    "doc_id": c.get("doc_id"),
                     "page_number": c.get("page_number"),
                     "bbox": c.get("bbox"),
                     "section_path": c.get("section_path"),
@@ -204,20 +212,15 @@ class SubmitBody(BaseModel):
     confidence_self_rating: int | None = Field(default=None, ge=1, le=3)
 
 
-@router.post("/quests/{quest_id}/submit")
-async def submit_quest(
-    quest_id: str,
-    body: SubmitBody,
-    x_user_email: str | None = Header(default=None),
-    repo=Depends(get_repository),
-):
+async def perform_submit(repo, user, quest_id: str, body: SubmitBody) -> dict:
+    """Shared submit path — used by the live endpoint and by
+    `/telemetry/sync-batch` when replaying offline-queued events."""
     quest = await repo.get_quest(quest_id)
     if quest is None:
         raise HTTPException(404, "quest not found")
     node = await repo.get_node(quest.node_id)
     if node is None:
         raise HTTPException(404, "node not found")
-    user = await resolve_user(repo, x_user_email)
 
     state = await repo.get_learner_state(user.id, node.id)
     if state is None:
@@ -454,6 +457,58 @@ async def submit_quest(
         "mutated_edges": mutated_edges,
         "unlocked_node_ids": unlocked,
         "side_effects": side_effects,
+    }
+
+
+@router.post("/quests/{quest_id}/submit")
+async def submit_quest(
+    quest_id: str,
+    body: SubmitBody,
+    x_user_email: str | None = Header(default=None),
+    repo=Depends(get_repository),
+):
+    user = await resolve_user(repo, x_user_email)
+    return await perform_submit(repo, user, quest_id, body)
+
+
+class SyncEvent(BaseModel):
+    quest_id: str
+    body: SubmitBody
+
+
+class SyncBatchBody(BaseModel):
+    events: list[SyncEvent] = Field(default_factory=list, max_length=100)
+
+
+@router.post("/telemetry/sync-batch")
+async def telemetry_sync_batch(
+    batch: SyncBatchBody,
+    x_user_email: str | None = Header(default=None),
+    repo=Depends(get_repository),
+):
+    """Replay telemetry queued while offline (spec §11.5 pendingTelemetry →
+    auto-sync on reconnect). Each event runs the exact submit pipeline."""
+    user = await resolve_user(repo, x_user_email)
+    results: list[dict[str, Any]] = []
+    for ev in batch.events:
+        try:
+            res = await perform_submit(repo, user, ev.quest_id, ev.body)
+            results.append(
+                {
+                    "quest_id": ev.quest_id,
+                    "ok": True,
+                    "xp_earned": res.get("xp_earned", 0),
+                    "mastery_state": res["bkt_update"]["mastery_state"],
+                }
+            )
+        except HTTPException as exc:
+            results.append(
+                {"quest_id": ev.quest_id, "ok": False, "detail": exc.detail}
+            )
+    return {
+        "synced": sum(1 for r in results if r.get("ok")),
+        "failed": sum(1 for r in results if not r.get("ok")),
+        "results": results,
     }
 
 

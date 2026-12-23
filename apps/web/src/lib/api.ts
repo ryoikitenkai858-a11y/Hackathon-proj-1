@@ -150,6 +150,7 @@ export interface QuestPayload {
 
 export interface CitationSource {
   chunk_id: string | null;
+  doc_id: string | null;
   page_number: number | null;
   bbox: number[] | null;
   section_path: string | null;

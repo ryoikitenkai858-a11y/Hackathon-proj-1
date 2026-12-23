@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -131,6 +132,62 @@ async def adaptation_logs(campaign_id: str, repo=Depends(get_repository)):
             }
             for log in logs
         ]
+    }
+
+
+@router.get("/campaigns/{campaign_id}/offline-pack")
+async def offline_pack(
+    campaign_id: str,
+    x_user_email: str | None = Header(default=None),
+    repo=Depends(get_repository),
+):
+    """Everything the PWA needs to replay this campaign with no network
+    (spec §11.5): graph + learner states + pre-generated quests."""
+    campaign = await repo.get_campaign(campaign_id)
+    if campaign is None:
+        raise HTTPException(404, "campaign not found")
+    user = await resolve_user(repo, x_user_email)
+    nodes = await repo.list_nodes(campaign_id)
+    edges = await repo.list_edges(campaign_id)
+    quests = await repo.list_quests(campaign_id)
+
+    node_views: list[dict[str, Any]] = []
+    for node in nodes:
+        state = await repo.get_learner_state(user.id, node.id)
+        node_views.append(
+            {
+                **_node_dict(node),
+                "learner": {
+                    "status": state.status if state else "LOCKED",
+                    "bkt_mastery": state.bkt_mastery if state else 0.25,
+                    "fsrs_shield_hp": state.fsrs_shield_hp if state else 100,
+                    "current_modality": state.current_modality if state else "TEXT",
+                    "current_code_mix_pct": state.current_code_mix_pct
+                    if state
+                    else 70,
+                }
+                if state
+                else None,
+            }
+        )
+
+    return {
+        "campaign": _campaign_dict(campaign),
+        "nodes": node_views,
+        "edges": [_edge_dict(e) for e in edges],
+        "quests": [
+            {
+                "id": q.id,
+                "node_id": q.node_id,
+                "payload": q.payload,
+                "crag_verdict": q.crag_verdict,
+                "grounding_score": q.grounding_score,
+                "sympy_verified": q.sympy_verified,
+                "sympy_script": q.sympy_script,
+            }
+            for q in quests
+        ],
+        "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 

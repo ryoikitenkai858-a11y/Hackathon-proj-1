@@ -1,8 +1,14 @@
 /**
- * Micro-Quest Player (spec §11.2) — streams a generated card over SSE with
- * a live RagPipelineTicker, inline GlossaryText tap telemetry, native
- * voice play + speed, citation pills, Sympy proof modal, progressive
- * 3-level hints, and an MCQ that feeds the adaptation engine.
+ * Micro-Quest Player (spec §11.2 / Phase 5) — streams a generated card
+ * over SSE with a live RagPipelineTicker, inline GlossaryText tap
+ * telemetry, native voice + speed, citation pills → PDF bbox viewer,
+ * Sympy proof modal, progressive hints, MCQ → submit → adaptation toast.
+ *
+ * Phase 5 additions:
+ *  - Offline: serves the Dexie-cached quest, queues telemetry, grades MCQ
+ *    locally, and syncs via /telemetry/sync-batch on reconnect (§11.5).
+ *  - Replay: Ctrl+Shift+D replays the last authentic run (§11.6).
+ *  - Diagram Explorer tab with offline Web Audio sonification (§11.4).
  */
 "use client";
 
@@ -16,6 +22,7 @@ import {
   RefreshCw,
   Sparkles,
   Volume2,
+  WifiOff,
   XCircle,
 } from "lucide-react";
 import {
@@ -25,13 +32,15 @@ import {
   type Challenge,
   type ContentBlock,
   type QuestPayload,
-  type StreamEvent,
   type SubmitResponse,
 } from "@/lib/api";
-import { RagPipelineTicker } from "./RagPipelineTicker";
+import { RagPipelineTicker, PIPELINE_STEPS } from "./RagPipelineTicker";
 import { GlossaryText } from "./GlossaryText";
 import { SympyBadge, SympyProofModal } from "./SympyProofModal";
-import { CitationModal, CitationPill } from "./CitationModal";
+import { CitationPdfModal, CitationPill } from "./CitationPdfModal";
+import { DiagramSonifier } from "./DiagramSonifier";
+import { db, queueTelemetry, textHash } from "@/lib/offline-db";
+import { isReplayMode } from "./ReplayMode";
 import type { CitationSource, LearnerNodeView } from "@/lib/api";
 
 type Phase = "streaming" | "ready" | "insufficient" | "error";
@@ -44,6 +53,12 @@ interface ReadyState {
   sympyError: string | null;
   sources: CitationSource[];
   latencyMs: number;
+}
+
+interface CachedRun {
+  traceSteps: string[];
+  ready: ReadyState;
+  savedAt: number;
 }
 
 function speakFallback(text: string, lang: string) {
@@ -68,15 +83,18 @@ export function QuestPlayer({
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("streaming");
   const [traceSteps, setTraceSteps] = useState<string[]>([]);
+  const traceRef = useRef<string[]>([]);
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [streamDetail, setStreamDetail] = useState("");
   const [ready, setReady] = useState<ReadyState | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [offlineMode, setOfflineMode] = useState(false);
 
   const [selected, setSelected] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [hintLevel, setHintLevel] = useState(0);
   const [submitResult, setSubmitResult] = useState<SubmitResponse | null>(null);
+  const [offlineQueued, setOfflineQueued] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [tapCount, setTapCount] = useState(0);
@@ -88,6 +106,7 @@ export function QuestPlayer({
   const [showSympy, setShowSympy] = useState(false);
   const [openCitation, setOpenCitation] = useState<CitationSource | null>(null);
   const [spawnToast, setSpawnToast] = useState<string | null>(null);
+  const [tab, setTab] = useState<"lesson" | "diagram">("lesson");
 
   const mountedAt = useRef(Date.now());
   const challengeShownAt = useRef<number | null>(null);
@@ -99,16 +118,50 @@ export function QuestPlayer({
       const raw = localStorage.getItem("vidyaquest-accessibility");
       autoReadDone.current = false;
       autoRead.current = raw
-        ? Boolean((JSON.parse(raw) as { state?: { autoReadAloud?: boolean } }).state?.autoReadAloud)
+        ? Boolean(
+            (JSON.parse(raw) as { state?: { autoReadAloud?: boolean } }).state
+              ?.autoReadAloud,
+          )
         : false;
     } catch {
       autoRead.current = false;
     }
   }, []);
 
+  const pushTrace = useCallback((step: string) => {
+    if (!traceRef.current.includes(step)) {
+      traceRef.current = [...traceRef.current, step];
+      setTraceSteps(traceRef.current);
+    }
+  }, []);
+
+  const enterReady = useCallback(
+    (ev: ReadyState, opts?: { cache?: boolean }) => {
+      setReady(ev);
+      setPhase("ready");
+      setActiveStep(null);
+      challengeShownAt.current = Date.now();
+      autoReadDone.current = false;
+      if (opts?.cache !== false) {
+        try {
+          const run: CachedRun = {
+            traceSteps: traceRef.current,
+            ready: ev,
+            savedAt: Date.now(),
+          };
+          localStorage.setItem(`vq:last-run:${nodeId}`, JSON.stringify(run));
+        } catch {
+          /* storage full/private — replay just won't have this run */
+        }
+      }
+    },
+    [nodeId],
+  );
+
   const startStream = useCallback(() => {
     setPhase("streaming");
     setTraceSteps([]);
+    traceRef.current = [];
     setActiveStep(null);
     setReady(null);
     setErrorMessage("");
@@ -116,8 +169,71 @@ export function QuestPlayer({
     setChecked(false);
     setHintLevel(0);
     setSubmitResult(null);
+    setOfflineQueued(false);
+    setOfflineMode(false);
     challengeShownAt.current = null;
     autoReadDone.current = false;
+
+    // §11.6 Replay mode — serve the last authentic cached run.
+    if (isReplayMode()) {
+      try {
+        const raw = localStorage.getItem(`vq:last-run:${nodeId}`);
+        if (!raw) {
+          setErrorMessage(
+            "No cached run for this node yet — play it once live, then replay (Ctrl+Shift+D).",
+          );
+          setPhase("error");
+          return;
+        }
+        const run = JSON.parse(raw) as CachedRun;
+        // Re-animate the ticker from the recorded trace steps.
+        let i = 0;
+        const tick = window.setInterval(() => {
+          i += 1;
+          if (i >= run.traceSteps.length) {
+            window.clearInterval(tick);
+            enterReady(run.ready, { cache: false });
+            return;
+          }
+          const step = run.traceSteps[i - 1];
+          if (step) pushTrace(step);
+        }, 140);
+      } catch {
+        setErrorMessage("Cached run unreadable.");
+        setPhase("error");
+      }
+      return;
+    }
+
+    // §11.5 Offline — serve the Dexie-cached quest.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      void (async () => {
+        const cached = await db.quests.get(nodeId);
+        if (!cached) {
+          setErrorMessage(
+            "This quest isn't cached yet — connect once and tap “Cache for Offline”.",
+          );
+          setPhase("error");
+          return;
+        }
+        setOfflineMode(true);
+        traceRef.current = PIPELINE_STEPS.map((s) => s.key);
+        setTraceSteps(traceRef.current);
+        enterReady(
+          {
+            quest: cached.quest,
+            cragVerdict: cached.cragVerdict,
+            groundingScore: null,
+            sympyPassed: true,
+            sympyError: null,
+            sources: cached.sources,
+            latencyMs: 0,
+          },
+          { cache: false },
+        );
+      })();
+      return;
+    }
 
     void (async () => {
       try {
@@ -125,13 +241,11 @@ export function QuestPlayer({
           goal_text: nodeTitle,
         })) {
           if (ev.type === "trace") {
-            setTraceSteps((prev) =>
-              prev.includes(ev.step) ? prev : [...prev, ev.step],
-            );
+            pushTrace(ev.step);
             setActiveStep(ev.step);
             setStreamDetail(ev.detail);
           } else if (ev.type === "quest_ready") {
-            setReady({
+            enterReady({
               quest: ev.quest,
               cragVerdict: ev.crag_verdict,
               groundingScore: ev.grounding?.score ?? null,
@@ -140,9 +254,6 @@ export function QuestPlayer({
               sources: ev.sources ?? [],
               latencyMs: ev.generation_latency_ms,
             });
-            setPhase("ready");
-            setActiveStep(null);
-            challengeShownAt.current = Date.now();
           } else if (ev.type === "insufficient") {
             setErrorMessage(ev.message);
             setPhase("insufficient");
@@ -156,7 +267,7 @@ export function QuestPlayer({
         setPhase("error");
       }
     })();
-  }, [nodeId, nodeTitle]);
+  }, [nodeId, nodeTitle, pushTrace, enterReady]);
 
   useEffect(() => {
     startStream();
@@ -171,7 +282,10 @@ export function QuestPlayer({
       ready.quest.title,
       ...ready.quest.content_blocks.map((b) => b.text),
     ].join(". ");
-    speakFallback(text, learner?.current_modality === "VOICE_ANALOGY" ? "ta" : "en");
+    speakFallback(
+      text,
+      learner?.current_modality === "VOICE_ANALOGY" ? "ta" : "en",
+    );
   }, [phase, ready, learner]);
 
   const challenge: Challenge | null = ready?.quest.challenge ?? null;
@@ -195,50 +309,80 @@ export function QuestPlayer({
       nativePct >= 50
         ? (ready.quest.content_blocks[0]?.text ?? primary)
         : primary;
+    const lang = nativePct >= 50 ? "ta" : "en";
     try {
-      const res = await tts(text, nativePct >= 50 ? "ta" : "en");
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        // Offline: play the blob cached by the download button, else speech.
+        const blob = await db.audio.get(textHash(text.slice(0, 400)));
+        if (blob) {
+          const url = URL.createObjectURL(blob.blob);
+          const audio = new Audio(url);
+          audio.playbackRate = voiceSpeed;
+          await audio.play();
+          URL.revokeObjectURL(url);
+        } else {
+          speakFallback(text, lang);
+        }
+        return;
+      }
+      const res = await tts(text, lang);
       if (res.url) {
         const audio = new Audio(res.url);
         audio.playbackRate = voiceSpeed;
         await audio.play();
       } else {
-        speakFallback(text, nativePct >= 50 ? "ta" : "en");
+        speakFallback(text, lang);
       }
     } catch {
-      speakFallback(text, "ta");
+      speakFallback(text, lang);
     } finally {
       setVoiceBusy(false);
     }
   }, [ready, learner, voiceSpeed]);
 
-  async function checkAnswer() {
-    if (!challenge || !selected || checked || submitting) return;
+  const checkAnswer = useCallback(async () => {
+    if (!challenge || !selected || checked || submitting || !ready) return;
     setChecked(true);
     setSubmitting(true);
+    const option = options.find((o) => o.id === selected);
+    const isCorrect = selected === challenge.correct_option_id;
+    const body = {
+      is_correct: isCorrect,
+      selected_option_id: selected,
+      misconception_tag: isCorrect ? null : (option?.misconception_tag ?? null),
+      response_time_ms: Math.max(
+        0,
+        Date.now() - (challengeShownAt.current ?? Date.now()),
+      ),
+      dwell_time_ms: Math.max(0, Date.now() - mountedAt.current),
+      expected_time_ms:
+        (ready.quest as { expected_time_ms?: number }).expected_time_ms ??
+        35000,
+      translate_tap_count: tapCount,
+      translated_terms: tappedTerms,
+      audio_replay_count: audioPlays,
+      hint_level_used: hintLevel,
+      modality_shown: learner?.current_modality ?? "TEXT",
+    };
     try {
-      const option = options.find((o) => o.id === selected);
-      const isCorrect = selected === challenge.correct_option_id;
-      const res = await submitQuest(ready?.quest.quest_id ?? "", {
-        is_correct: isCorrect,
-        selected_option_id: selected,
-        misconception_tag: isCorrect ? null : (option?.misconception_tag ?? null),
-        response_time_ms: Math.max(
-          0,
-          Date.now() - (challengeShownAt.current ?? Date.now()),
-        ),
-        dwell_time_ms: Math.max(0, Date.now() - mountedAt.current),
-        expected_time_ms:
-          (ready?.quest as { expected_time_ms?: number } | undefined)
-            ?.expected_time_ms ?? 35000,
-        translate_tap_count: tapCount,
-        translated_terms: tappedTerms,
-        audio_replay_count: audioPlays,
-        hint_level_used: hintLevel,
-        modality_shown: learner?.current_modality ?? "TEXT",
-      });
+      const questId = ready.quest.quest_id ?? "";
+      // §11.5 Offline MCQ grading: grade locally, queue telemetry.
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (questId) {
+          await queueTelemetry(
+            questId,
+            body as unknown as Record<string, unknown>,
+          );
+        }
+        setOfflineQueued(true);
+        return;
+      }
+      const res = await submitQuest(questId, body);
       setSubmitResult(res);
       window.dispatchEvent(new CustomEvent("vq:adaptation"));
-      const spawned = res.mutated_nodes.find((m) => m.type === "SPAWN_SIDE_QUEST");
+      const spawned = res.mutated_nodes.find(
+        (m) => m.type === "SPAWN_SIDE_QUEST",
+      );
       if (spawned) {
         setSpawnToast(
           `New Side-Quest spawned: ${spawned.node?.title_en ?? "remediation"}!`,
@@ -250,7 +394,19 @@ export function QuestPlayer({
     } finally {
       setSubmitting(false);
     }
-  }
+  }, [
+    challenge,
+    selected,
+    checked,
+    submitting,
+    ready,
+    options,
+    tapCount,
+    tappedTerms,
+    audioPlays,
+    hintLevel,
+    learner,
+  ]);
 
   const celebration = useMemo(() => {
     if (!submitResult) return null;
@@ -318,6 +474,17 @@ export function QuestPlayer({
     <div className="flex flex-col gap-5">
       <BackLink campaignId={campaignId} />
 
+      {offlineMode && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-bold text-white"
+        >
+          <WifiOff size={15} aria-hidden />
+          Offline — showing your cached quest. Answers queue and sync on
+          reconnect.
+        </p>
+      )}
+
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold leading-tight">{q.title}</h1>
@@ -375,198 +542,253 @@ export function QuestPlayer({
         </div>
       </header>
 
-      {q.warning && (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-          {q.warning}
-        </p>
-      )}
-
-      {/* Content blocks */}
-      <section aria-label="Lesson" className="space-y-4">
-        {q.content_blocks.map((block: ContentBlock) => (
-          <article
-            key={block.block_id}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
-            <GlossaryText text={block.text} onTap={onGlossaryTap} />
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {(block.citations ?? []).map((c, i) => {
-                const source =
-                  ready.sources.find(
-                    (s) => s.chunk_id && block.source_chunk_ids.includes(s.chunk_id),
-                  ) ??
-                  ready.sources[i] ??
-                  null;
-                if (!source) return null;
-                return (
-                  <CitationPill
-                    key={`${block.block_id}-${i}`}
-                    source={source}
-                    onOpen={() => setOpenCitation(source)}
-                  />
-                );
-              })}
-              {(!block.citations || block.citations.length === 0) &&
-                block.source_chunk_ids.map((cid) => {
-                  const source = ready.sources.find((s) => s.chunk_id === cid);
-                  if (!source) return null;
-                  return (
-                    <CitationPill
-                      key={cid}
-                      source={source}
-                      onOpen={() => setOpenCitation(source)}
-                    />
-                  );
-                })}
-            </div>
-          </article>
-        ))}
-      </section>
-
-      {/* Challenge */}
-      {challenge && (
-        <section
-          aria-label="Challenge"
-          className="rounded-2xl border-2 border-indigo-200 bg-white p-5 shadow-sm"
+      {/* Lesson / Diagram tabs (§11.2.4) */}
+      <div role="tablist" aria-label="Quest views" className="flex gap-2">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "lesson"}
+          onClick={() => setTab("lesson")}
+          className={[
+            "rounded-full px-4 py-2 text-sm font-bold",
+            tab === "lesson"
+              ? "bg-indigo-600 text-white"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+          ].join(" ")}
         >
-          <h2 className="mb-1 text-lg font-bold">{challenge.prompt}</h2>
-          <p className="mb-3 text-xs text-slate-500">
-            Pick one answer — hints are allowed, they just cost a little XP.
-          </p>
+          Lesson
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "diagram"}
+          onClick={() => setTab("diagram")}
+          className={[
+            "rounded-full px-4 py-2 text-sm font-bold",
+            tab === "diagram"
+              ? "bg-indigo-600 text-white"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+          ].join(" ")}
+        >
+          🔊 Diagram Explorer
+        </button>
+      </div>
 
-          {hintLevel < 3 && !checked && (
-            <button
-              type="button"
-              onClick={() => setHintLevel((h) => h + 1)}
-              className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100"
-            >
-              <Lightbulb size={14} aria-hidden />
-              Hint {hintLevel + 1} of 3
-            </button>
-          )}
-          {hintLevel > 0 && (
-            <ul className="mb-4 space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
-              {challenge.hints.slice(0, hintLevel).map((h, i) => (
-                <li key={i}>💡 {h}</li>
-              ))}
-            </ul>
+      {tab === "diagram" && <DiagramSonifier />}
+
+      {tab === "lesson" && (
+        <>
+          {q.warning && (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+              {q.warning}
+            </p>
           )}
 
-          <fieldset disabled={checked || submitting}>
-            <legend className="sr-only">Answer options</legend>
-            <div className="grid gap-2">
-              {options.map((opt) => {
-                const isPicked = selected === opt.id;
-                const isCorrect = opt.id === challenge.correct_option_id;
-                const state = checked
-                  ? isCorrect
-                    ? "border-emerald-500 bg-emerald-50"
-                    : isPicked
-                      ? "border-rose-500 bg-rose-50"
-                      : "border-slate-200"
-                  : isPicked
-                    ? "border-indigo-500 bg-indigo-50"
-                    : "border-slate-200 hover:border-indigo-300";
-                return (
-                  <label
-                    key={opt.id}
-                    className={[
-                      "flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors",
-                      state,
-                    ].join(" ")}
-                  >
-                    <input
-                      type="radio"
-                      name="answer"
-                      value={opt.id}
-                      checked={isPicked}
-                      onChange={() => setSelected(opt.id)}
-                      className="mt-1 accent-indigo-600"
-                    />
-                    <span className="flex-1 text-sm font-medium text-slate-800">
-                      <b className="mr-2">{opt.id}.</b>
-                      {opt.label}
-                    </span>
-                    {checked && isCorrect && (
-                      <CheckCircle2
-                        size={18}
-                        aria-hidden
-                        className="text-emerald-600"
+          {/* Content blocks */}
+          <section aria-label="Lesson" className="space-y-4">
+            {q.content_blocks.map((block: ContentBlock) => (
+              <article
+                key={block.block_id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <GlossaryText text={block.text} onTap={onGlossaryTap} />
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {block.source_chunk_ids.map((cid) => {
+                    const source = ready.sources.find((s) => s.chunk_id === cid);
+                    if (!source) return null;
+                    return (
+                      <CitationPill
+                        key={cid}
+                        source={source}
+                        onOpen={() => setOpenCitation(source)}
                       />
-                    )}
-                    {checked && isPicked && !isCorrect && (
-                      <XCircle size={18} aria-hidden className="text-rose-600" />
-                    )}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </section>
 
-          {!checked && (
-            <button
-              type="button"
-              onClick={() => void checkAnswer()}
-              disabled={!selected || submitting}
-              className="mt-4 rounded-full bg-indigo-600 px-6 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+          {/* Challenge */}
+          {challenge && (
+            <section
+              aria-label="Challenge"
+              className="rounded-2xl border-2 border-indigo-200 bg-white p-5 shadow-sm"
             >
-              {submitting ? "Checking…" : "Check my answer"}
-            </button>
-          )}
+              <h2 className="mb-1 text-lg font-bold">{challenge.prompt}</h2>
+              <p className="mb-3 text-xs text-slate-500">
+                Pick one answer — hints are allowed, they just cost a little XP.
+              </p>
 
-          {checked && submitResult && (
-            <div
-              aria-live="polite"
-              className={[
-                "mt-4 rounded-xl p-4 text-sm",
-                selected === challenge.correct_option_id
-                  ? "bg-emerald-50 text-emerald-900"
-                  : "bg-rose-50 text-rose-900",
-              ].join(" ")}
-            >
-              <p className="flex items-center gap-2 font-bold">
-                {selected === challenge.correct_option_id ? (
-                  <>
-                    <CheckCircle2 size={16} aria-hidden /> Correct! +
-                    {submitResult.xp_earned} XP
-                  </>
-                ) : (
-                  <>
-                    <XCircle size={16} aria-hidden /> Not yet — here&apos;s why
-                  </>
-                )}
-              </p>
-              <p className="mt-1.5">
-                {options.find((o) => o.id === selected)?.feedback}
-              </p>
-              <p className="mt-2 text-xs opacity-80">
-                LA-BKT mastery{" "}
-                {(submitResult.bkt_update.before * 100).toFixed(0)}% →{" "}
-                {(submitResult.bkt_update.after * 100).toFixed(0)}% · Shield HP{" "}
-                {submitResult.fsrs_update.shield_hp}% (
-                {submitResult.fsrs_update.shield_state})
-                {celebration === "MASTERED" && " · Concept MASTERED 🛡️"}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              {hintLevel < 3 && !checked && (
                 <button
                   type="button"
-                  onClick={startStream}
-                  className="rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500"
+                  onClick={() => setHintLevel((h) => h + 1)}
+                  className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100"
                 >
-                  <RefreshCw size={12} aria-hidden className="mr-1 inline" />
-                  Another card
+                  <Lightbulb size={14} aria-hidden />
+                  Hint {hintLevel + 1} of 3
                 </button>
+              )}
+              {hintLevel > 0 && (
+                <ul className="mb-4 space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                  {challenge.hints.slice(0, hintLevel).map((h, i) => (
+                    <li key={i}>💡 {h}</li>
+                  ))}
+                </ul>
+              )}
+
+              <fieldset disabled={checked || submitting}>
+                <legend className="sr-only">Answer options</legend>
+                <div className="grid gap-2">
+                  {options.map((opt) => {
+                    const isPicked = selected === opt.id;
+                    const isCorrect = opt.id === challenge.correct_option_id;
+                    const state = checked
+                      ? isCorrect
+                        ? "border-emerald-500 bg-emerald-50"
+                        : isPicked
+                          ? "border-rose-500 bg-rose-50"
+                          : "border-slate-200"
+                      : isPicked
+                        ? "border-indigo-500 bg-indigo-50"
+                        : "border-slate-200 hover:border-indigo-300";
+                    return (
+                      <label
+                        key={opt.id}
+                        className={[
+                          "flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors",
+                          state,
+                        ].join(" ")}
+                      >
+                        <input
+                          type="radio"
+                          name="answer"
+                          value={opt.id}
+                          checked={isPicked}
+                          onChange={() => setSelected(opt.id)}
+                          className="mt-1 accent-indigo-600"
+                        />
+                        <span className="flex-1 text-sm font-medium text-slate-800">
+                          <b className="mr-2">{opt.id}.</b>
+                          {opt.label}
+                        </span>
+                        {checked && isCorrect && (
+                          <CheckCircle2
+                            size={18}
+                            aria-hidden
+                            className="text-emerald-600"
+                          />
+                        )}
+                        {checked && isPicked && !isCorrect && (
+                          <XCircle
+                            size={18}
+                            aria-hidden
+                            className="text-rose-600"
+                          />
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {!checked && (
                 <button
                   type="button"
-                  onClick={() => router.push(`/campaign/${campaignId}`)}
-                  className="rounded-full border border-indigo-300 px-4 py-2 text-xs font-bold text-indigo-800"
+                  onClick={() => void checkAnswer()}
+                  disabled={!selected || submitting}
+                  className="mt-4 rounded-full bg-indigo-600 px-6 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Back to skill tree
+                  {submitting ? "Checking…" : "Check my answer"}
                 </button>
-              </div>
-            </div>
+              )}
+
+              {checked && offlineQueued && (
+                <div
+                  aria-live="polite"
+                  className="mt-4 rounded-xl bg-slate-100 p-4 text-sm text-slate-800"
+                >
+                  <p className="flex items-center gap-2 font-bold">
+                    <WifiOff size={16} aria-hidden />
+                    Answer queued for sync
+                  </p>
+                  <p className="mt-1.5">
+                    {selected === challenge.correct_option_id
+                      ? "Looks right! "
+                      : (options.find((o) => o.id === selected)?.feedback ?? "") +
+                        " "}
+                    BKT/XP/side-quest effects apply automatically when you&apos;re
+                    back online.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/campaign/${campaignId}`)}
+                      className="rounded-full border border-slate-400 px-4 py-2 text-xs font-bold"
+                    >
+                      Back to skill tree
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {checked && submitResult && (
+                <div
+                  aria-live="polite"
+                  className={[
+                    "mt-4 rounded-xl p-4 text-sm",
+                    selected === challenge.correct_option_id
+                      ? "bg-emerald-50 text-emerald-900"
+                      : "bg-rose-50 text-rose-900",
+                  ].join(" ")}
+                >
+                  <p className="flex items-center gap-2 font-bold">
+                    {selected === challenge.correct_option_id ? (
+                      <>
+                        <CheckCircle2 size={16} aria-hidden /> Correct! +
+                        {submitResult.xp_earned} XP
+                      </>
+                    ) : (
+                      <>
+                        <XCircle size={16} aria-hidden /> Not yet — here&apos;s
+                        why
+                      </>
+                    )}
+                  </p>
+                  <p className="mt-1.5">
+                    {options.find((o) => o.id === selected)?.feedback}
+                  </p>
+                  <p className="mt-2 text-xs opacity-80">
+                    LA-BKT mastery{" "}
+                    {(submitResult.bkt_update.before * 100).toFixed(0)}% →{" "}
+                    {(submitResult.bkt_update.after * 100).toFixed(0)}% · Shield
+                    HP {submitResult.fsrs_update.shield_hp}% (
+                    {submitResult.fsrs_update.shield_state})
+                    {celebration === "MASTERED" && " · Concept MASTERED 🛡️"}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={startStream}
+                      className="rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500"
+                    >
+                      <RefreshCw size={12} aria-hidden className="mr-1 inline" />
+                      Another card
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/campaign/${campaignId}`)}
+                      className="rounded-full border border-indigo-300 px-4 py-2 text-xs font-bold text-indigo-800"
+                    >
+                      Back to skill tree
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
           )}
-        </section>
+        </>
       )}
 
       {spawnToast && (
@@ -588,7 +810,7 @@ export function QuestPlayer({
         />
       )}
       {openCitation && (
-        <CitationModal
+        <CitationPdfModal
           source={openCitation}
           onClose={() => setOpenCitation(null)}
         />

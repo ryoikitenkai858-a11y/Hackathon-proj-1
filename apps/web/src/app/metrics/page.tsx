@@ -1,22 +1,416 @@
 /**
- * Judge / Engineering Proof Dashboard placeholder — the real charts
- * (Naive RAG vs Graph-CRAG, SymPy catch-rate, latency/cost) land with the
- * Phase 6 evaluation harness.
+ * Judge / Engineering Proof Dashboard (spec §11.2.5 + Phase 6) — consumes
+ * the eval-harness JSON (`evals/results/*.json` via GET /api/v1/metrics):
+ * Naive RAG vs Hybrid Graph-CRAG, SymPy gate catch-rate, latency & cost.
  */
-export default function MetricsPage() {
+"use client";
+
+import { useEffect, useState } from "react";
+import { BarChart3, FlaskConical, ShieldCheck } from "lucide-react";
+
+interface RagasSystem {
+  faithfulness: number;
+  context_recall_at_5: number;
+  context_precision_at_5: number;
+  p95_latency_ms: number;
+  cost_per_quest_usd: number;
+  avg_grounding_score: number;
+}
+
+interface RagasByMode {
+  [mode: string]: {
+    naive: RagasSystem;
+    hybrid: RagasSystem;
+  };
+}
+
+interface RagasResult {
+  generated_at?: string;
+  scoring?: string;
+  corpus?: { passages: number };
+  testset?: { questions: number };
+  overall?: RagasByMode;
+  by_mode?: RagasByMode;
+}
+
+interface SympyResult {
+  generated_at?: string;
+  total_cases?: number;
+  caught?: number;
+  catch_rate?: number;
+  repaired?: number;
+  repair_rate?: number;
+  by_kind?: Record<string, { cases: number; caught: number }>;
+}
+
+interface StudyRow {
+  participant_id: string;
+  group: string;
+  language_mode: string;
+  pre_test_score: number | null;
+  post_test_score: number | null;
+}
+
+interface MetricsPayload {
+  available: string[];
+  ragas?: RagasResult;
+  sympy?: SympyResult;
+  student_study?: { rows?: StudyRow[]; generated_at?: string };
+  results_dir?: string;
+}
+
+function pct(v: number): string {
+  return `${(v * 100).toFixed(1)}%`;
+}
+
+function usd(v: number): string {
+  return v === 0 ? "$0 (no LLM key)" : `$${v.toFixed(4)}`;
+}
+
+function MetricBar({
+  label,
+  naive,
+  hybrid,
+  better = "high",
+  format = pct,
+}: {
+  label: string;
+  naive: number;
+  hybrid: number;
+  better?: "high" | "low";
+  format?: (v: number) => string;
+}) {
+  const max = Math.max(naive, hybrid, 1e-9);
+  const hybridWins = better === "high" ? hybrid >= naive : hybrid <= naive;
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold">Judge Metrics</h1>
-      <p className="max-w-2xl text-slate-600">
-        The evaluation dashboard (Naive RAG vs Hybrid Graph-CRAG, SymPy
-        catch-rate, cross-lingual recall parity, P95 latency and cost per
-        quest) ships with <b>Phase 6 — Evaluation Harness</b>. Raw eval JSON
-        will be consumed here.
-      </p>
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-        <code>evals/run_ragas_eval.py</code> ·{" "}
-        <code>evals/run_sympy_stress.py</code> → this page
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="font-semibold text-slate-700">{label}</span>
+        <span className="text-xs text-slate-500">
+          hybrid {format(hybrid)} vs naive {format(naive)}
+        </span>
       </div>
+      {(
+        [
+          ["Naive RAG", naive, "bg-slate-400"],
+          ["Graph-CRAG", hybrid, hybridWins ? "bg-emerald-500" : "bg-indigo-500"],
+        ] as const
+      ).map(([name, value, color]) => (
+        <div key={name} className="flex items-center gap-2">
+          <span className="w-24 shrink-0 text-xs text-slate-500">{name}</span>
+          <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
+            <div
+              className={`h-full rounded ${color}`}
+              style={{ width: `${Math.max(2, (value / max) * 100)}%` }}
+              aria-hidden
+            />
+          </div>
+          <span className="w-20 shrink-0 text-right text-xs font-bold text-slate-700">
+            {format(value)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function MetricsPage() {
+  const [data, setData] = useState<MetricsPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/metrics");
+        if (!res.ok) throw new Error(`metrics ${res.status}`);
+        setData((await res.json()) as MetricsPayload);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "failed to load metrics");
+      }
+    })();
+  }, []);
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6" role="alert">
+        <p className="font-semibold text-rose-900">{error}</p>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <p className="text-slate-600" aria-live="polite">
+        Loading metrics…
+      </p>
+    );
+  }
+
+  const ragas = data.ragas;
+  const sympy = data.sympy;
+  const modes = ragas
+    ? Object.keys(ragas.by_mode ?? ragas.overall ?? {})
+    : [];
+
+  return (
+    <div className="flex flex-col gap-8">
+      <header>
+        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+          Phase 6 — Evaluation Harness
+        </p>
+        <h1 className="text-3xl font-bold">Judge Metrics</h1>
+        <p className="mt-1 max-w-2xl text-sm text-slate-600">
+          Live from <code className="rounded bg-slate-100 px-1">evals/results/</code>{" "}
+          — generated by <code>run_ragas_eval.py</code> and{" "}
+          <code>run_sympy_stress.py</code>.
+          {ragas?.scoring && (
+            <>
+              {" "}
+              <span className="font-semibold text-amber-700">
+                Scoring: {ragas.scoring}
+              </span>
+            </>
+          )}
+        </p>
+      </header>
+
+      {data.available.length === 0 && (
+        <div className="rounded-2xl border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          No eval results yet — run{" "}
+          <code className="rounded bg-slate-100 px-1">
+            make eval
+          </code>{" "}
+          to produce them.
+        </div>
+      )}
+
+      {ragas && (
+        <section aria-label="RAG comparison" className="rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+            <BarChart3 size={18} aria-hidden className="text-indigo-600" />
+            Naive Vector RAG vs Hybrid Graph-CRAG
+          </h2>
+          <p className="mb-4 text-xs text-slate-500">
+            {ragas.testset?.questions ?? "?"} questions ·{" "}
+            {ragas.corpus?.passages ?? "?"} passages · overall across English,
+            native script and code-mixed queries
+          </p>
+
+          {ragas.overall && ragas.overall["overall"] && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <MetricBar
+                label="Faithfulness"
+                naive={ragas.overall["overall"].naive.faithfulness}
+                hybrid={ragas.overall["overall"].hybrid.faithfulness}
+              />
+              <MetricBar
+                label="Context Recall@5"
+                naive={ragas.overall["overall"].naive.context_recall_at_5}
+                hybrid={ragas.overall["overall"].hybrid.context_recall_at_5}
+              />
+              <MetricBar
+                label="Context Precision@5"
+                naive={ragas.overall["overall"].naive.context_precision_at_5}
+                hybrid={ragas.overall["overall"].hybrid.context_precision_at_5}
+              />
+              <MetricBar
+                label="P95 latency"
+                naive={ragas.overall["overall"].naive.p95_latency_ms}
+                hybrid={ragas.overall["overall"].hybrid.p95_latency_ms}
+                better="low"
+                format={(v) => `${Math.round(v)} ms`}
+              />
+              <MetricBar
+                label="Avg grounding score"
+                naive={ragas.overall["overall"].naive.avg_grounding_score}
+                hybrid={ragas.overall["overall"].hybrid.avg_grounding_score}
+              />
+            </div>
+          )}
+
+          <h3 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wide text-slate-500">
+            Per language mode
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-3">Mode</th>
+                  <th className="py-2 pr-3">System</th>
+                  <th className="py-2 pr-3">Faithfulness</th>
+                  <th className="py-2 pr-3">Recall@5</th>
+                  <th className="py-2 pr-3">Precision@5</th>
+                  <th className="py-2 pr-3">P95</th>
+                  <th className="py-2">Cost/quest</th>
+                </tr>
+              </thead>
+              <tbody>
+                {modes.map((mode) => {
+                  const entry = (ragas.by_mode ?? ragas.overall ?? {})[mode];
+                  if (!entry) return null;
+                  return (["naive", "hybrid"] as const).map((sys) => {
+                    const m = entry[sys];
+                    return (
+                      <tr
+                        key={`${mode}-${sys}`}
+                        className="border-b border-slate-100 text-slate-700"
+                      >
+                        <td className="py-2 pr-3 font-semibold">
+                          {mode === "overall" ? "—" : mode}
+                          {sys === "naive" && mode === "overall" ? "Overall" : ""}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={
+                              sys === "hybrid"
+                                ? "font-bold text-emerald-700"
+                                : "text-slate-500"
+                            }
+                          >
+                            {sys === "hybrid" ? "Graph-CRAG" : "Naive"}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3">{pct(m.faithfulness)}</td>
+                        <td className="py-2 pr-3">{pct(m.context_recall_at_5)}</td>
+                        <td className="py-2 pr-3">
+                          {pct(m.context_precision_at_5)}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {Math.round(m.p95_latency_ms)} ms
+                        </td>
+                        <td className="py-2">{usd(m.cost_per_quest_usd)}</td>
+                      </tr>
+                    );
+                  });
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {sympy && (
+        <section aria-label="SymPy stress test" className="rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+            <ShieldCheck size={18} aria-hidden className="text-emerald-600" />
+            SymPy Verification Gate — stress test
+          </h2>
+          <p className="mb-4 text-xs text-slate-500">
+            {sympy.total_cases ?? "?"} subtly-wrong MCQ cases fed through Gate
+            E2
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl bg-emerald-50 p-4 text-center">
+              <p className="text-3xl font-black text-emerald-700">
+                {sympy.catch_rate != null ? pct(sympy.catch_rate) : "—"}
+              </p>
+              <p className="text-xs font-semibold text-emerald-800">
+                wrong answers caught ({sympy.caught ?? 0}/{sympy.total_cases ?? 0})
+              </p>
+            </div>
+            <div className="rounded-xl bg-indigo-50 p-4 text-center">
+              <p className="text-3xl font-black text-indigo-700">
+                {sympy.repair_rate != null ? pct(sympy.repair_rate) : "—"}
+              </p>
+              <p className="text-xs font-semibold text-indigo-800">
+                auto-repaired on retry ({sympy.repaired ?? 0})
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-4 text-center">
+              <p className="text-3xl font-black text-slate-700">
+                {sympy.total_cases ?? 0}
+              </p>
+              <p className="text-xs font-semibold text-slate-600">
+                total adversarial cases
+              </p>
+            </div>
+          </div>
+
+          {sympy.by_kind && (
+            <table className="mt-5 w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-3">Error kind</th>
+                  <th className="py-2 pr-3">Cases</th>
+                  <th className="py-2">Caught</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(sympy.by_kind).map(([kind, v]) => (
+                  <tr key={kind} className="border-b border-slate-100">
+                    <td className="py-2 pr-3 font-semibold capitalize text-slate-700">
+                      {kind.replace(/_/g, " ")}
+                    </td>
+                    <td className="py-2 pr-3">{v.cases}</td>
+                    <td className="py-2">
+                      {v.caught}/{v.cases}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      <section
+        aria-label="Student study"
+        className="rounded-2xl border border-slate-200 bg-white p-6"
+      >
+        <h2 className="mb-1 text-lg font-bold">Pre-test vs Post-test student study</h2>
+        <p className="mb-4 text-xs text-slate-500">
+          Before/after comprehension slots — fill{" "}
+          <code className="rounded bg-slate-100 px-1">
+            evals/student_study_template.csv
+          </code>{" "}
+          and export to{" "}
+          <code className="rounded bg-slate-100 px-1">
+            evals/results/student_study.json
+          </code>
+          .
+        </p>
+        {data.student_study?.rows?.length ? (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                <th className="py-2 pr-3">Participant</th>
+                <th className="py-2 pr-3">Group</th>
+                <th className="py-2 pr-3">Mode</th>
+                <th className="py-2 pr-3">Pre</th>
+                <th className="py-2 pr-3">Post</th>
+                <th className="py-2">Δ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.student_study.rows.map((r) => (
+                <tr key={r.participant_id} className="border-b border-slate-100">
+                  <td className="py-2 pr-3 font-semibold">{r.participant_id}</td>
+                  <td className="py-2 pr-3">{r.group}</td>
+                  <td className="py-2 pr-3">{r.language_mode}</td>
+                  <td className="py-2 pr-3">{r.pre_test_score ?? "—"}</td>
+                  <td className="py-2 pr-3">{r.post_test_score ?? "—"}</td>
+                  <td className="py-2 font-bold text-emerald-700">
+                    {r.pre_test_score != null && r.post_test_score != null
+                      ? `+${r.post_test_score - r.pre_test_score}`
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="rounded-xl border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">
+            No study data yet — slots ready for {`{participant, group, mode, pre, post}`}.
+          </p>
+        )}
+      </section>
+
+      {ragas && (
+        <p className="flex items-center gap-2 text-xs text-slate-500">
+          <FlaskConical size={13} aria-hidden />
+          Artifacts: <code>{data.results_dir ?? "evals/results"}</code> ·
+          generated {ragas.generated_at ?? "—"}
+        </p>
+      )}
     </div>
   );
 }

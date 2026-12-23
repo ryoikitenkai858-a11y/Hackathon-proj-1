@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import withSerwist from "@serwist/next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -15,4 +16,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Serwist (spec §11.5) — injectManifest: we author src/sw.ts, which is
+// compiled into /sw.js and auto-registered in production builds.
+export default withSerwist({
+  swSrc: "src/sw.ts",
+  swDest: "sw.js",
+  register: true,
+  disable: process.env.NODE_ENV === "development",
+})(nextConfig);

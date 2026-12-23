@@ -1,0 +1,54 @@
+{"id": "q01", "mode": "en", "question": "What is the SI unit of electric current?", "gold_sections": ["12.1"]}
+{"id": "q02", "mode": "en", "question": "How does charge relate to current and time?", "gold_sections": ["12.1"]}
+{"id": "q03", "mode": "en", "question": "State Ohm's law in words and symbols.", "gold_sections": ["12.2"]}
+{"id": "q04", "mode": "en", "question": "What happens to current when resistance increases at constant voltage?", "gold_sections": ["12.2"]}
+{"id": "q05", "mode": "en", "question": "Why is potential difference measured in joules per coulomb?", "gold_sections": ["12.3"]}
+{"id": "q06", "mode": "en", "question": "How do you connect a voltmeter to measure potential difference?", "gold_sections": ["12.3"]}
+{"id": "q07", "mode": "en", "question": "On which factors does the resistance of a wire depend?", "gold_sections": ["12.4"]}
+{"id": "q08", "mode": "en", "question": "Why is copper used for electrical wiring?", "gold_sections": ["12.4"]}
+{"id": "q09", "mode": "en", "question": "How do you calculate total resistance when resistors are in series?", "gold_sections": ["12.5"]}
+{"id": "q10", "mode": "en", "question": "Two 6 ohm resistors in series — what is the total resistance?", "gold_sections": ["12.5"]}
+{"id": "q11", "mode": "en", "question": "What is the equivalent resistance of two 6 ohm resistors in parallel?", "gold_sections": ["12.6"]}
+{"id": "q12", "mode": "en", "question": "Why does adding a parallel branch reduce total resistance?", "gold_sections": ["12.6"]}
+{"id": "q13", "mode": "en", "question": "What is the heating effect of electric current?", "gold_sections": ["12.7"]}
+{"id": "q14", "mode": "en", "question": "Which gas uses the heating effect of a current in its filament?", "gold_sections": ["12.7"]}
+{"id": "q15", "mode": "en", "question": "Define electric power and give its SI unit.", "gold_sections": ["12.8"]}
+{"id": "q16", "mode": "en", "question": "How many watts are in one horsepower?", "gold_sections": ["12.8"]}
+{"id": "q17", "mode": "en", "question": "A 12 V cell drives 2 A through a resistor — what is its resistance?", "gold_sections": ["12.2"]}
+{"id": "q18", "mode": "en", "question": "Does the same current flow through each resistor in a series circuit?", "gold_sections": ["12.5"]}
+{"id": "q19", "mode": "ta", "question": "மின்னோட்டத்தின் SI அலகு என்ன?", "gold_sections": ["12.1"]}
+{"id": "q20", "mode": "ta", "question": "மின்னூட்டம், மின்னோட்டம், நேரம் ஆகியவற்றுக்கு இடையே உள்ள தொடர்பு என்ன?", "gold_sections": ["12.1"]}
+{"id": "q21", "mode": "ta", "question": "ஓமின் விதியை வார்த்தைகளில் கூறவும்.", "gold_sections": ["12.2"]}
+{"id": "q22", "mode": "ta", "question": "மின்தடை அதிகரித்தால் மின்னோட்டம் என்னவாகும்?", "gold_sections": ["12.2"]}
+{"id": "q23", "mode": "ta", "question": "மின்னழுத்தம் ஏன் ஜூல்/கூலம்பாக அளக்கப்படுகிறது?", "gold_sections": ["12.3"]}
+{"id": "q24", "mode": "ta", "question": "மின்னழுத்தத்தை அளக்க வோல்ட்மீட்டரை எப்படி இணைப்பது?", "gold_sections": ["12.3"]}
+{"id": "q25", "mode": "ta", "question": "ஒரு கம்பியின் மின்தடை எந்தக் காரணிகளைப் பொறுத்தது?", "gold_sections": ["12.4"]}
+{"id": "q26", "mode": "ta", "question": "மின்சார வயரிங்கிற்கு ஏன் செப்பு பயன்படுத்தப்படுகிறது?", "gold_sections": ["12.4"]}
+{"id": "q27", "mode": "ta", "question": "தொடர் சுற்றில் மின்தடைகளின் மொத்த மின்தடை எப்படிக் கணக்கிடப்படுகிறது?", "gold_sections": ["12.5"]}
+{"id": "q28", "mode": "ta", "question": "6 ஓம் இரண்டு மின்தடைகள் தொடரில் — மொத்த மின்தடை என்ன?", "gold_sections": ["12.5"]}
+{"id": "q29", "mode": "ta", "question": "6 ஓம் இரண்டு மின்தடைகள் இணையாக இணைக்கப்பட்டால் சமான மின்தடை என்ன?", "gold_sections": ["12.6"]}
+{"id": "q30", "mode": "ta", "question": "இணைச் சுற்றில் கிளை சேர்த்தால் மொத்த மின்தடை ஏன் குறைகிறது?", "gold_sections": ["12.6"]}
+{"id": "q31", "mode": "ta", "question": "மின்னோட்டத்தின் வெப்ப விளைவு என்றால் என்ன?", "gold_sections": ["12.7"]}
+{"id": "q32", "mode": "ta", "question": "எந்த வாயுவின் மெழுகுவர்த்தியில் மின்னோட்ட வெப்ப விளைவு பயன்படுகிறது?", "gold_sections": ["12.7"]}
+{"id": "q33", "mode": "ta", "question": "மின் திறனை வரையறுத்து அதன் SI அலகைக் கூறவும்.", "gold_sections": ["12.8"]}
+{"id": "q34", "mode": "ta", "question": "12 வோல்ட் கலம் 2 ஆம்பியரை ஒரு மின்தடை வழியே செலுத்தினால் அதன் மின்தடை என்ன?", "gold_sections": ["12.2"]}
+{"id": "q35", "mode": "ta", "question": "தொடர் சுற்றில் ஒவ்வொரு மின்தடை வழியேயும் ஒரே மின்னோட்டம் செல்கிறதா?", "gold_sections": ["12.5"]}
+{"id": "q36", "mode": "ta", "question": "ஒரு கலன் (cell) மின்னழுத்தத்தை எப்படி உருவாக்குகிறது?", "gold_sections": ["12.3"]}
+{"id": "q37", "mode": "tanglish", "question": "Ohm's law என்ன சொல்லுது?", "gold_sections": ["12.2"]}
+{"id": "q38", "mode": "tanglish", "question": "current-ஓட SI unit என்ன?", "gold_sections": ["12.1"]}
+{"id": "q39", "mode": "tanglish", "question": "series-ல resistors சேர்த்தா total resistance எப்படி calculate பண்ணறது?", "gold_sections": ["12.5"]}
+{"id": "q40", "mode": "tanglish", "question": "two 6 ohm resistors parallel-ல இருந்தா equivalent resistance என்ன?", "gold_sections": ["12.6"]}
+{"id": "q41", "mode": "tanglish", "question": "potential difference-க்கு unit என்ன, energy per unit charge-ன்னு ஏன் சொல்றோம்?", "gold_sections": ["12.3"]}
+{"id": "q42", "mode": "tanglish", "question": "wire-ஓட resistance எந்த எந்த factor-ஆ depend பண்ணுது?", "gold_sections": ["12.4"]}
+{"id": "q43", "mode": "tanglish", "question": "parallel circuit-ல voltage எப்படி split ஆகும்?", "gold_sections": ["12.6"]}
+{"id": "q44", "mode": "tanglish", "question": "heating effect of current-ஐ எப்படி explain பண்ணறது?", "gold_sections": ["12.7"]}
+{"id": "q45", "mode": "tanglish", "question": "electric power-ஓட formula என்ன, unit watts-தானா?", "gold_sections": ["12.8"]}
+{"id": "q46", "mode": "tanglish", "question": "12V cell, 2A current — resistance என்ன வரும்?", "gold_sections": ["12.2"]}
+{"id": "q47", "mode": "tanglish", "question": "series circuit-ல current எல்லா resistor-லயும் same-ஆ போகுமா?", "gold_sections": ["12.5"]}
+{"id": "q48", "mode": "tanglish", "question": "copper wire-ஐ electrical wiring-க்கு ஏன் use பண்றோம்?", "gold_sections": ["12.4"]}
+{"id": "q49", "mode": "tanglish", "question": "voltmeter-ஐ circuit-ல எப்படி connect பண்ணணும்?", "gold_sections": ["12.3"]}
+{"id": "q50", "mode": "tanglish", "question": "1 horsepower எத்தனை watts?", "gold_sections": ["12.8"]}
+{"id": "q51", "mode": "tanglish", "question": "6 ohm + 6 ohm series-ல சேர்த்தா total என்ன?", "gold_sections": ["12.5"]}
+{"id": "q52", "mode": "tanglish", "question": "parallel-ல branch add பண்ணா total resistance ஏன் குறையும்?", "gold_sections": ["12.6"]}
+{"id": "q53", "mode": "tanglish", "question": "charge, current, timeஓட relationship equation என்ன?", "gold_sections": ["12.1"]}
+{"id": "q54", "mode": "tanglish", "question": "filament lamp-ல heating effect எப்படி work பண்ணுது?", "gold_sections": ["12.7"]}

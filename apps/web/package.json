@@ -11,13 +11,17 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.1",
+    "@serwist/next": "^9.6.0",
     "@xyflow/react": "^12.12.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dexie": "^4.4.7",
     "lucide-react": "^0.474.0",
     "next": "^15.1.6",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "serwist": "^9.6.0",
     "tailwind-merge": "^2.6.0",
     "zustand": "^5.0.3"
   },

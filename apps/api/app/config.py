@@ -59,6 +59,18 @@ class Settings(BaseSettings):
     next_public_api_url: str = "http://localhost:8000"
     app_name: str = "VidyaQuest"
 
+    # Phase 5/6 artifact dirs (relative paths resolve against the repo root)
+    seed_pdfs_dir: Path = Path("data/seed_pdfs")
+    evals_results_dir: Path = Path("evals/results")
+
+    @property
+    def repo_root(self) -> Path:
+        # apps/api/app/config.py -> repo root
+        return Path(__file__).resolve().parents[3]
+
+    def resolve_dir(self, path: Path) -> Path:
+        return path if path.is_absolute() else self.repo_root / path
+
     @property
     def allowed_origin_list(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]

@@ -102,6 +102,26 @@ class InMemoryRepository:
     async def get_quest(self, quest_id: str) -> QuestRecord | None:
         return self.quests.get(quest_id)
 
+    async def list_learner_states(
+        self, user_id: str, campaign_id: str | None = None
+    ) -> list[LearnerStateRecord]:
+        out: list[LearnerStateRecord] = []
+        for (uid, node_id), rec in self.learner_states.items():
+            if uid != user_id:
+                continue
+            if campaign_id is not None:
+                node = self.nodes.get(node_id)
+                if node is None or node.campaign_id != campaign_id:
+                    continue
+            out.append(rec)
+        return out
+
+    async def list_quests(self, campaign_id: str) -> list[QuestRecord]:
+        node_ids = {
+            n.id for n in self.nodes.values() if n.campaign_id == campaign_id
+        }
+        return [q for q in self.quests.values() if q.node_id in node_ids]
+
     async def add_telemetry(self, record: TelemetryRecord) -> TelemetryRecord:
         record.created_at = record.created_at or _now()
         self.telemetry.append(record)

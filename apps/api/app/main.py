@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db.session import dispose_engine
 from app.health import collect_health
-from app.routers import boss, campaigns, quests, voice
+from app.routers import boss, campaigns, demo, quests, voice
 
 
 @asynccontextmanager
@@ -47,6 +47,7 @@ app.include_router(campaigns.router)
 app.include_router(quests.router)
 app.include_router(boss.router)
 app.include_router(voice.router)
+app.include_router(demo.router)
 
 
 @app.get("/health")
